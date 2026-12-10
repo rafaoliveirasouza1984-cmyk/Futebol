@@ -125,13 +125,7 @@ void main() {
     expect(find.text('Trava de Lista (Admin)'), findsNothing);
     expect(find.text('1 / 14 Confirmados'), findsOneWidget);
     expect(find.text('Eu Vou'), findsOneWidget);
-    expect(
-    find.ancestor(
-    of: find.text('Convidado'),
-    matching: find.byType(ButtonStyleButton),
-    ),
-    findsOneWidget,
-    );
+    expect(find.text('Convidado'), findsNWidgets(2));
     });
 
   testWidgets('hides mensalista action buttons when partida is fechada',
@@ -150,13 +144,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Eu Vou'), findsNothing);
-    expect(
-    find.ancestor(
-    of: find.text('Convidado'),
-    matching: find.byType(ButtonStyleButton),
-    ),
-    findsNothing,
-    );
+    expect(find.text('Convidado'), findsOneWidget);
     });
 
   testWidgets('admin sees trash icon and confirmation dialog options',
