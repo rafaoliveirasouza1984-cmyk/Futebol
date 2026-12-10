@@ -9,11 +9,19 @@ import 'package:futebol_racha/providers/partidas_provider.dart';
 import 'package:futebol_racha/repositories/partidas_repository.dart';
 import 'package:futebol_racha/screens/partida_detail_screen.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:futebol_racha/models/app_user.dart';
+import 'package:futebol_racha/models/inscricao.dart';
+import 'package:futebol_racha/models/partida.dart';
+import 'package:futebol_racha/providers/auth_provider.dart';
+import 'package:futebol_racha/providers/partidas_provider.dart';
+import 'package:futebol_racha/repositories/partidas_repository.dart';
+import 'package:futebol_racha/screens/partida_detail_screen.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
-class _FakePartidasRepository extends PartidasRepository {
-  _FakePartidasRepository() : super(SupabaseClient('https://example.supabase.co', 'anon'));
-
+class _FakePartidasRepository extends Fake implements PartidasRepository {
   String? lastRemovedId;
   bool? lastPromoverProximo;
   String? lastMensalistaPartidaId;
