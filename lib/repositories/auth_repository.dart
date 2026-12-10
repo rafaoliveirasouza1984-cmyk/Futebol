@@ -60,11 +60,11 @@ class AuthRepository {
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: 'rachamanager://login-callback',
       data: {
         'nome': nome.trim(),
         if (telefone != null && telefone.trim().isNotEmpty)
           'telefone': telefone.trim(),
-        emailRedirectTo: 'rachamanager://login-callback',
       },
     );
 
