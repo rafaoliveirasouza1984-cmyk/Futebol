@@ -57,7 +57,7 @@ class AuthRepository {
     required String password,
     String? telefone,
   }) async {
-    final response = await supabase.auth.signUp(
+    final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
       data: {
