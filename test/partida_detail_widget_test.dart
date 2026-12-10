@@ -9,15 +9,6 @@ import 'package:futebol_racha/providers/partidas_provider.dart';
 import 'package:futebol_racha/repositories/partidas_repository.dart';
 import 'package:futebol_racha/screens/partida_detail_screen.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:futebol_racha/models/app_user.dart';
-import 'package:futebol_racha/models/inscricao.dart';
-import 'package:futebol_racha/models/partida.dart';
-import 'package:futebol_racha/providers/auth_provider.dart';
-import 'package:futebol_racha/providers/partidas_provider.dart';
-import 'package:futebol_racha/repositories/partidas_repository.dart';
-import 'package:futebol_racha/screens/partida_detail_screen.dart';
 
 class _FakePartidasRepository extends Fake implements PartidasRepository {
   String? lastRemovedId;
