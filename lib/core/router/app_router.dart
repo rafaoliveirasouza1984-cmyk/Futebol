@@ -6,6 +6,7 @@ import '../../screens/auth_screen.dart';
 import '../../screens/blocked_account_screen.dart';
 import '../../screens/home_screen.dart';
 import '../../screens/group_management_screen.dart';
+import '../../screens/join_group_screen.dart';
 import '../../screens/partida_detail_screen.dart';
 import '../../screens/profile_screen.dart';
 import '../../screens/splash_screen.dart';
@@ -19,6 +20,8 @@ abstract final class AppRoutes {
   static const String profile = '/profile';
   static const String statistics = '/statistics';
   static const String groups = '/groups';
+  static const String joinGroup = '/join-group';
+  static const String joinGroupWithToken = '/join-group/:token';
   static const String partida = '/partida/:id';
 
   static String partidaPath(String id) => '/partida/$id';
@@ -33,18 +36,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final authState = ref.read(authControllerProvider);
       final location = state.matchedLocation;
+      final path = state.uri.path;
 
       switch (authState.status) {
         case AuthStatus.initializing:
+          if (path == AppRoutes.joinGroup ||
+              path.startsWith('${AppRoutes.joinGroup}/')) {
+            return null;
+          }
           return location == AppRoutes.splash ? null : AppRoutes.splash;
         case AuthStatus.unauthenticated:
-          return location == AppRoutes.login ? null : AppRoutes.login;
+          if (location == AppRoutes.login) return null;
+          return Uri(
+            path: AppRoutes.login,
+            queryParameters: {'redirect': state.uri.toString()},
+          ).toString();
         case AuthStatus.blocked:
           return location == AppRoutes.blocked ? null : AppRoutes.blocked;
         case AuthStatus.authenticated:
           if (location == AppRoutes.splash ||
               location == AppRoutes.login ||
               location == AppRoutes.blocked) {
+            final redirect = state.uri.queryParameters['redirect'];
+            if (location == AppRoutes.login &&
+                redirect != null &&
+                redirect.startsWith('/') &&
+                !redirect.startsWith('//')) {
+              return redirect;
+            }
             return AppRoutes.home;
           }
           return null;
@@ -78,6 +97,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.groups,
         builder: (context, state) => const GroupManagementScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.joinGroup,
+        builder: (context, state) => const JoinGroupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.joinGroupWithToken,
+        builder: (context, state) => JoinGroupScreen(
+          initialCode: state.pathParameters['token'],
+        ),
       ),
       GoRoute(
         path: AppRoutes.partida,

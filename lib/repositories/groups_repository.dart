@@ -61,6 +61,29 @@ class GroupsRepository {
     );
   }
 
+  Future<String> createInvite(String groupId) async {
+    final result = await _client.rpc(
+      SupabaseRpcs.gruposCriarConvite,
+      params: {SupabaseRpcParams.grupoId: groupId},
+    );
+    if (result is! String) {
+      throw const FormatException('Resposta inesperada ao gerar convite.');
+    }
+    return result;
+  }
+
+  Future<String> joinWithInvite(String code) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.gruposEntrarPorConvite,
+      params: {SupabaseRpcParams.codigo: code},
+    );
+    final result = _rows(rows);
+    if (result.length != 1 || result.first['grupo_id'] == null) {
+      throw const FormatException('Resposta inesperada ao entrar no grupo.');
+    }
+    return result.first['grupo_id'].toString();
+  }
+
   Future<void> setGroupAdmin({
     required String groupId,
     required String userId,

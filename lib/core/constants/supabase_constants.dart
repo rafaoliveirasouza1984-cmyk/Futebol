@@ -18,6 +18,8 @@ abstract final class SupabaseRpcs {
   static const String gruposBuscarMensalistas = 'grupos_buscar_mensalistas';
   static const String gruposCriar = 'grupos_criar';
   static const String gruposAdicionarMensalista = 'grupos_adicionar_mensalista';
+  static const String gruposCriarConvite = 'grupos_criar_convite';
+  static const String gruposEntrarPorConvite = 'grupos_entrar_por_convite';
   static const String gruposDefinirAdministrador =
       'grupos_definir_administrador';
   static const String gruposRemoverMembro = 'grupos_remover_membro';
@@ -67,6 +69,7 @@ abstract final class SupabaseRpcParams {
   static const String grupoId = 'p_grupo_id';
   static const String usuarioId = 'p_usuario_id';
   static const String administrador = 'p_administrador';
+  static const String codigo = 'p_codigo';
   static const String nome = 'p_nome';
   static const String busca = 'p_busca';
   static const String dataHora = 'p_data_hora';

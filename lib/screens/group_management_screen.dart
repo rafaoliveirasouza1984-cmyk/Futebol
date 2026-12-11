@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors/error_translator.dart';
@@ -99,7 +100,7 @@ class GroupManagementScreen extends ConsumerWidget {
                   textInputAction: TextInputAction.search,
                   onSubmitted: (query) => search(query, setDialogState),
                   decoration: InputDecoration(
-                    labelText: 'Nome ou telefone',
+                    labelText: 'Nome, telefone ou e-mail',
                     suffixIcon: IconButton(
                       onPressed: searching
                           ? null
@@ -163,6 +164,77 @@ class GroupManagementScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _createInvite(
+    BuildContext context,
+    WidgetRef ref,
+    FootballGroup group,
+  ) async {
+    try {
+      final code =
+          await ref.read(groupsRepositoryProvider).createInvite(group.id);
+      if (!context.mounted) return;
+      final link = Uri(
+        scheme: 'rachamanager',
+        host: 'app',
+        path: '/join-group/$code',
+      ).toString();
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Convite do grupo'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Código de uso único'),
+              const SizedBox(height: 4),
+              SelectableText(code),
+              const SizedBox(height: 16),
+              const Text('Link para abrir no aplicativo'),
+              const SizedBox(height: 4),
+              SelectableText(link),
+              const SizedBox(height: 12),
+              const Text(
+                'Quem aceitar será adicionado como mensalista. '
+                'Cada código só pode ser usado uma vez.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code));
+                if (!dialogContext.mounted || !context.mounted) return;
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Código copiado.')),
+                );
+              },
+              child: const Text('Copiar código'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: link));
+                if (!dialogContext.mounted || !context.mounted) return;
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Link copiado.')),
+                );
+              },
+              child: const Text('Copiar link'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(translateSupabaseError(error))),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupsAsync = ref.watch(userGroupsProvider);
@@ -211,22 +283,34 @@ class GroupManagementScreen extends ConsumerWidget {
               if (group.isAdmin)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _createGroup(context, ref),
-                          icon: const Icon(Icons.create_new_folder_outlined),
-                          label: const Text('Criar grupo'),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _createGroup(context, ref),
+                              icon:
+                                  const Icon(Icons.create_new_folder_outlined),
+                              label: const Text('Criar grupo'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => _addMember(context, ref, group),
+                              icon: const Icon(Icons.person_add_alt_1),
+                              label: const Text('Adicionar mensalista'),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _addMember(context, ref, group),
-                          icon: const Icon(Icons.person_add_alt_1),
-                          label: const Text('Adicionar mensalista'),
-                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => _createInvite(context, ref, group),
+                        icon: const Icon(Icons.link),
+                        label: const Text('Gerar convite de uso único'),
                       ),
                     ],
                   ),

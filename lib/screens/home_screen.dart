@@ -50,6 +50,8 @@ class HomeScreen extends ConsumerWidget {
             onSelected: (value) {
               if (value == '__manage__') {
                 context.push(AppRoutes.groups);
+              } else if (value == '__join__') {
+                context.push(AppRoutes.joinGroup);
               } else if (value == '__refresh__') {
                 ref.invalidate(userGroupsProvider);
               } else {
@@ -78,6 +80,10 @@ class HomeScreen extends ConsumerWidget {
                   value: '__manage__',
                   child: Text('Gerenciar grupos'),
                 ),
+              const PopupMenuItem(
+                value: '__join__',
+                child: Text('Entrar com convite'),
+              ),
               const PopupMenuItem(
                 value: '__refresh__',
                 child: Text('Atualizar grupos'),
