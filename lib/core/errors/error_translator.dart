@@ -18,6 +18,13 @@ String translateSupabaseError(Object error) {
   }
 
   final raw = error.toString().replaceFirst('Exception: ', '').trim();
+  final lower = raw.toLowerCase();
+  if (lower.contains('realtimesubscribeexception') ||
+      lower.contains('unable to subscribe to changes')) {
+    return 'Não foi possível conectar às atualizações em tempo real. '
+        'Confira se o Realtime está habilitado para as tabelas do app no '
+        'Supabase e tente novamente.';
+  }
   if (raw.isEmpty) {
     return 'Ocorreu um erro inesperado. Tente novamente.';
   }

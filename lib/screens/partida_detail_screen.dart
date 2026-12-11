@@ -532,9 +532,21 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              translateSupabaseError(error),
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  translateSupabaseError(error),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      ref.invalidate(partidaStreamProvider(widget.partidaId)),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Tentar novamente'),
+                ),
+              ],
             ),
           ),
         ),
@@ -563,9 +575,22 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
             error: (error, _) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  translateSupabaseError(error),
-                  textAlign: TextAlign.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      translateSupabaseError(error),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.invalidate(
+                        inscricoesStreamProvider(widget.partidaId),
+                      ),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Tentar novamente'),
+                    ),
+                  ],
                 ),
               ),
             ),

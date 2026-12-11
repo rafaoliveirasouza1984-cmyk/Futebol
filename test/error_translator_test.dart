@@ -40,5 +40,18 @@ void main() {
         'Este participante já está inscrito nesta partida.',
       );
     });
+
+    test('translates Realtime subscription errors', () {
+      final error = Exception(
+        'RealtimeSubscribeException(status: channelError, details: '
+        'Unable to subscribe to changes with given parameters: table: partidas)',
+      );
+      expect(
+        translateSupabaseError(error),
+        'Não foi possível conectar às atualizações em tempo real. '
+        'Confira se o Realtime está habilitado para as tabelas do app no '
+        'Supabase e tente novamente.',
+      );
+    });
   });
 }
