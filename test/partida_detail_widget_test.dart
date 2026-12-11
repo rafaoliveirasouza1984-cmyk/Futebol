@@ -215,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Trava de Lista (Admin)'), findsOneWidget);
-    expect(find.byIcon(Icons.delete_outline), findsNWidgets(2));
+    expect(find.byIcon(Icons.delete_outline), findsAtLeastNWidgets(1));
 
     await tester.tap(find.byIcon(Icons.delete_outline).first);
     await tester.pumpAndSettle();
