@@ -42,13 +42,15 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
-
-lint {
-        checkReleaseBuilds = false
-        abortOnError = false
-    }
 }
 
 flutter {
     source = "../.."
+}
+
+extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
