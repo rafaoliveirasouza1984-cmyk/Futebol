@@ -576,8 +576,7 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                             ),
                           ),
                         ],
-                        if (!isAdmin &&
-                            partida.isFinalizada &&
+                        if (partida.isFinalizada &&
                             inscricaoAtual?.isConfirmado == true) ...[
                           const SizedBox(height: 12),
                           SizedBox(
@@ -631,8 +630,7 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                       ],
                     ),
                   ),
-                  if (!isAdmin &&
-                      !partida.isFinalizada &&
+                  if (!partida.isFinalizada &&
                       (partida.isAberta ||
                           ausenciaAtual != null ||
                           inscricaoAtual?.isConfirmado == true ||
