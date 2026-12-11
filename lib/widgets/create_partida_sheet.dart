@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors/error_translator.dart';
 import '../core/utils/formatters.dart';
+import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
 
 Future<void> showCreatePartidaSheet(BuildContext context) {
@@ -82,6 +83,11 @@ class _CreatePartidaSheetState extends ConsumerState<CreatePartidaSheet> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final group = ref.read(currentGroupProvider);
+    if (group == null) {
+      showErrorSnackBar(context, Exception('Nenhum grupo está selecionado.'));
+      return;
+    }
 
     final dataHora = DateTime(
       _selectedDate.year,
@@ -98,6 +104,7 @@ class _CreatePartidaSheetState extends ConsumerState<CreatePartidaSheet> {
     setState(() => _isSaving = true);
     try {
       await ref.read(partidasRepositoryProvider).criarPartida(
+            groupId: group.id,
             dataHora: dataHora,
             local: _localController.text,
             valorAvulso: valor,

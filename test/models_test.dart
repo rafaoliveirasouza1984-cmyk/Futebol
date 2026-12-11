@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:futebol_racha/models/app_user.dart';
 import 'package:futebol_racha/models/inscricao.dart';
+import 'package:futebol_racha/models/live_goal_event.dart';
 import 'package:futebol_racha/models/partida.dart';
 import 'package:futebol_racha/models/player_statistics.dart';
 
@@ -68,6 +69,7 @@ void main() {
     test('parses numeric and string valor_avulso', () {
       final partida = Partida.fromMap({
         'id': 'p-1',
+        'grupo_id': 'group-1',
         'data_hora': '2026-12-10T22:00:00Z',
         'local': 'Arena Central',
         'valor_avulso': '30.50',
@@ -115,6 +117,7 @@ void main() {
         'participou': true,
         'gols': 2,
         'assistencias': 1,
+        'tem_eventos': true,
         'nota_media': 8.5,
         'minha_nota': 9,
       });
@@ -123,6 +126,7 @@ void main() {
       expect(statistics.estatisticasRegistradas, isTrue);
       expect(statistics.gols, 2);
       expect(statistics.assistencias, 1);
+      expect(statistics.temEventos, isTrue);
       expect(statistics.notaMedia, 8.5);
       expect(statistics.minhaNota, 9);
     });
@@ -138,5 +142,19 @@ void main() {
 
       expect(absence.motivoLabel, 'Outro: Consulta médica');
     });
+  });
+
+  test('parses a live goal with its optional assist', () {
+    final event = LiveGoalEvent.fromMap({
+      'id': 'goal-1',
+      'partida_id': 'match-1',
+      'autor_inscricao_id': 'ins-1',
+      'assistente_inscricao_id': 'ins-2',
+      'criado_em': '2026-12-10T20:30:00Z',
+    });
+
+    expect(event.autorInscricaoId, 'ins-1');
+    expect(event.assistenteInscricaoId, 'ins-2');
+    expect(event.criadoEm, DateTime.utc(2026, 12, 10, 20, 30));
   });
 }

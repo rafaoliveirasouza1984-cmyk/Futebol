@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/inscricao.dart';
+import '../models/live_goal_event.dart';
 import '../models/partida.dart';
 import '../repositories/partidas_repository.dart';
+import 'groups_provider.dart';
 import 'supabase_provider.dart';
 
 final partidasRepositoryProvider = Provider<PartidasRepository>((ref) {
@@ -10,7 +12,9 @@ final partidasRepositoryProvider = Provider<PartidasRepository>((ref) {
 });
 
 final partidasStreamProvider = StreamProvider.autoDispose<List<Partida>>((ref) {
-  return ref.watch(partidasRepositoryProvider).watchPartidas();
+  final group = ref.watch(currentGroupProvider);
+  if (group == null) return const Stream.empty();
+  return ref.watch(partidasRepositoryProvider).watchPartidas(group.id);
 });
 
 final showFinalizadasProvider = StateProvider<bool>((ref) => false);
@@ -31,7 +35,14 @@ final partidaStreamProvider =
   return ref.watch(partidasRepositoryProvider).watchPartida(partidaId);
 });
 
-final inscricoesStreamProvider =
-    StreamProvider.autoDispose.family<List<Inscricao>, String>((ref, partidaId) {
+final inscricoesStreamProvider = StreamProvider.autoDispose
+    .family<List<Inscricao>, String>((ref, partidaId) {
   return ref.watch(partidasRepositoryProvider).watchInscricoes(partidaId);
 });
+
+final liveGoalEventsStreamProvider =
+    StreamProvider.autoDispose.family<List<LiveGoalEvent>, String>(
+  (ref, partidaId) {
+    return ref.watch(partidasRepositoryProvider).watchGoals(partidaId);
+  },
+);

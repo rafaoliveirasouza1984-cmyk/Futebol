@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/constants/supabase_constants.dart';
 import '../models/app_user.dart';
 import '../models/inscricao.dart';
+import '../models/live_goal_event.dart';
 import '../models/partida.dart';
 import '../models/player_statistics.dart';
 
@@ -11,10 +12,11 @@ class PartidasRepository {
 
   final SupabaseClient _client;
 
-  Stream<List<Partida>> watchPartidas() {
+  Stream<List<Partida>> watchPartidas(String groupId) {
     return _client
         .from(SupabaseTables.partidas)
         .stream(primaryKey: ['id'])
+        .eq('grupo_id', groupId)
         .order('data_hora', ascending: true)
         .map((rows) => rows.map(Partida.fromMap).toList());
   }
@@ -27,6 +29,15 @@ class PartidasRepository {
         .map((rows) => rows.isEmpty ? null : Partida.fromMap(rows.first));
   }
 
+  Stream<List<LiveGoalEvent>> watchGoals(String partidaId) {
+    return _client
+        .from(SupabaseTables.golsPartida)
+        .stream(primaryKey: ['id'])
+        .eq('partida_id', partidaId)
+        .order('criado_em', ascending: false)
+        .map((rows) => rows.map(LiveGoalEvent.fromMap).toList());
+  }
+
   Stream<List<Inscricao>> watchInscricoes(String partidaId) {
     return _client
         .from(SupabaseTables.inscricoes)
@@ -37,14 +48,18 @@ class PartidasRepository {
   }
 
   Future<Map<String, FootballPosition?>> fetchPlayerPositions(
+    String groupId,
     List<String> userIds,
   ) async {
     final uniqueIds = userIds.toSet().toList();
     if (uniqueIds.isEmpty) return {};
 
     final rows = await _client.rpc(
-      SupabaseRpcs.buscarPosicoesDosJogadores,
-      params: {SupabaseRpcParams.usuarioIds: uniqueIds},
+      SupabaseRpcs.gruposBuscarPosicoesJogadores,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.usuarioIds: uniqueIds,
+      },
     ) as List<dynamic>;
 
     return {
@@ -55,49 +70,65 @@ class PartidasRepository {
   }
 
   Future<void> criarPartida({
+    required String groupId,
     required DateTime dataHora,
     required String local,
     required double valorAvulso,
     required int limiteVagas,
     required int limiteConvidadosPorMensalista,
   }) async {
-    await _client.from(SupabaseTables.partidas).insert({
-      'data_hora': dataHora.toUtc().toIso8601String(),
-      'local': local.trim(),
-      'valor_avulso': valorAvulso,
-      'limite_vagas': limiteVagas,
-      'limite_convidados_por_mensalista': limiteConvidadosPorMensalista,
-      'status': PartidaStatus.aberta.value,
-    });
+    await _client.rpc(
+      SupabaseRpcs.gruposCriarPartida,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.dataHora: dataHora.toUtc().toIso8601String(),
+        SupabaseRpcParams.local: local.trim(),
+        SupabaseRpcParams.valorAvulso: valorAvulso,
+        SupabaseRpcParams.limiteVagas: limiteVagas,
+        SupabaseRpcParams.limiteConvidadosPorMensalista:
+            limiteConvidadosPorMensalista,
+      },
+    );
   }
 
   Future<void> atualizarStatusPartida({
+    required String groupId,
     required String partidaId,
     required PartidaStatus novoStatus,
   }) async {
-    await _client
-        .from(SupabaseTables.partidas)
-        .update({'status': novoStatus.value}).eq('id', partidaId);
+    await _client.rpc(
+      SupabaseRpcs.gruposAtualizarStatusPartida,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+        SupabaseRpcParams.novoStatus: novoStatus.value,
+      },
+    );
   }
 
-  Future<void> inscreverMensalista(String partidaId) async {
+  Future<void> inscreverMensalista({
+    required String groupId,
+    required String partidaId,
+  }) async {
     await _client.rpc(
-      SupabaseRpcs.inscreverParticipante,
+      SupabaseRpcs.gruposInscreverMensalista,
       params: {
+        SupabaseRpcParams.grupoId: groupId,
         SupabaseRpcParams.partidaId: partidaId,
-        SupabaseRpcParams.tipo: TipoParticipante.mensalista.value,
       },
     );
   }
 
   Future<void> inscreverConvidado({
+    required String groupId,
     required String partidaId,
     required String nomeConvidado,
     required FootballPosition posicao,
   }) async {
     await _client.rpc(
-      SupabaseRpcs.inscreverConvidadoComPosicao,
+      SupabaseRpcs.gruposInscreverConvidado,
       params: {
+        SupabaseRpcParams.grupoId: groupId,
         SupabaseRpcParams.partidaId: partidaId,
         SupabaseRpcParams.nomeParticipante: nomeConvidado.trim(),
         SupabaseRpcParams.posicao: posicao.value,
@@ -106,12 +137,16 @@ class PartidasRepository {
   }
 
   Future<void> adminRemoverParticipante({
+    required String groupId,
+    required String partidaId,
     required String inscricaoId,
     required bool promoverProximo,
   }) async {
     await _client.rpc(
-      SupabaseRpcs.adminRemoverParticipante,
+      SupabaseRpcs.gruposAdminRemoverParticipante,
       params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
         SupabaseRpcParams.inscricaoId: inscricaoId,
         SupabaseRpcParams.promoverProximo: promoverProximo,
       },
@@ -119,14 +154,16 @@ class PartidasRepository {
   }
 
   Future<void> definirPresencaMensalista({
+    required String groupId,
     required String partidaId,
     required bool vaiComparecer,
     String? motivo,
     String? detalhe,
   }) async {
     await _client.rpc(
-      SupabaseRpcs.mensalistaDefinirPresenca,
+      SupabaseRpcs.gruposMensalistaDefinirPresenca,
       params: {
+        SupabaseRpcParams.grupoId: groupId,
         SupabaseRpcParams.partidaId: partidaId,
         SupabaseRpcParams.vaiComparecer: vaiComparecer,
         SupabaseRpcParams.motivo: motivo,
@@ -135,31 +172,43 @@ class PartidasRepository {
     );
   }
 
-  Future<List<MatchAbsence>> fetchAbsences(String partidaId) async {
+  Future<List<MatchAbsence>> fetchAbsences(
+    String groupId,
+    String partidaId,
+  ) async {
     final rows = await _client.rpc(
-      SupabaseRpcs.buscarAusenciasPartida,
-      params: {SupabaseRpcParams.partidaId: partidaId},
+      SupabaseRpcs.gruposBuscarAusenciasPartida,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+      },
     );
     return _rpcRows(rows).map(MatchAbsence.fromMap).toList();
   }
 
   Future<List<MatchPlayerStatistics>> fetchMatchStatistics(
+    String groupId,
     String partidaId,
   ) async {
     final rows = await _client.rpc(
-      SupabaseRpcs.buscarEstatisticasPartida,
-      params: {SupabaseRpcParams.partidaId: partidaId},
+      SupabaseRpcs.gruposBuscarEstatisticasPartida,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+      },
     );
     return _rpcRows(rows).map(MatchPlayerStatistics.fromMap).toList();
   }
 
   Future<void> saveMatchStatistics({
+    required String groupId,
     required String partidaId,
     required List<Map<String, dynamic>> statistics,
   }) async {
     await _client.rpc(
-      SupabaseRpcs.adminSalvarEstatisticasPartida,
+      SupabaseRpcs.gruposAdminSalvarEstatisticasPartida,
       params: {
+        SupabaseRpcParams.grupoId: groupId,
         SupabaseRpcParams.partidaId: partidaId,
         SupabaseRpcParams.estatisticas: statistics,
       },
@@ -167,32 +216,78 @@ class PartidasRepository {
   }
 
   Future<void> submitPlayerRatings({
+    required String groupId,
     required String partidaId,
     required List<Map<String, dynamic>> ratings,
   }) async {
     await _client.rpc(
-      SupabaseRpcs.registrarAvaliacoesJogadores,
+      SupabaseRpcs.gruposRegistrarAvaliacoesJogadores,
       params: {
+        SupabaseRpcParams.grupoId: groupId,
         SupabaseRpcParams.partidaId: partidaId,
         SupabaseRpcParams.avaliacoes: ratings,
       },
     );
   }
 
-  Future<List<SeasonRankingEntry>> fetchSeasonRanking(int year) async {
+  Future<List<SeasonRankingEntry>> fetchSeasonRanking(
+    String groupId,
+    int year,
+  ) async {
     final rows = await _client.rpc(
-      SupabaseRpcs.buscarRankingTemporada,
-      params: {SupabaseRpcParams.ano: year},
+      SupabaseRpcs.gruposBuscarRankingTemporada,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.ano: year,
+      },
     );
     return _rpcRows(rows).map(SeasonRankingEntry.fromMap).toList();
   }
 
-  Future<List<SeasonHistoryEntry>> fetchSeasonHistory(int year) async {
+  Future<List<SeasonHistoryEntry>> fetchSeasonHistory(
+    String groupId,
+    int year,
+  ) async {
     final rows = await _client.rpc(
-      SupabaseRpcs.buscarHistoricoTemporada,
-      params: {SupabaseRpcParams.ano: year},
+      SupabaseRpcs.gruposBuscarHistoricoTemporada,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.ano: year,
+      },
     );
     return _rpcRows(rows).map(SeasonHistoryEntry.fromMap).toList();
+  }
+
+  Future<void> registerLiveGoal({
+    required String groupId,
+    required String partidaId,
+    required String scorerInscriptionId,
+    String? assisterInscriptionId,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.gruposRegistrarGol,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+        SupabaseRpcParams.autorInscricaoId: scorerInscriptionId,
+        SupabaseRpcParams.assistenteInscricaoId: assisterInscriptionId,
+      },
+    );
+  }
+
+  Future<void> removeLiveGoal({
+    required String groupId,
+    required String partidaId,
+    required String goalId,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.gruposRemoverGol,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+        SupabaseRpcParams.golId: goalId,
+      },
+    );
   }
 
   List<Map<String, dynamic>> _rpcRows(dynamic result) {

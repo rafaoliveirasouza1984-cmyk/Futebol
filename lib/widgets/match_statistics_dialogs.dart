@@ -135,12 +135,14 @@ Future<List<Map<String, dynamic>>?> showMatchStatisticsDialog(
   BuildContext context, {
   required List<Inscricao> players,
   required List<MatchPlayerStatistics> existingStatistics,
+  bool liveGoalsRecorded = false,
 }) {
   return showDialog<List<Map<String, dynamic>>>(
     context: context,
     builder: (_) => _MatchStatisticsDialog(
       players: players,
       existingStatistics: existingStatistics,
+      liveGoalsRecorded: liveGoalsRecorded,
     ),
   );
 }
@@ -149,10 +151,12 @@ class _MatchStatisticsDialog extends StatefulWidget {
   const _MatchStatisticsDialog({
     required this.players,
     required this.existingStatistics,
+    required this.liveGoalsRecorded,
   });
 
   final List<Inscricao> players;
   final List<MatchPlayerStatistics> existingStatistics;
+  final bool liveGoalsRecorded;
 
   @override
   State<_MatchStatisticsDialog> createState() => _MatchStatisticsDialogState();
@@ -234,8 +238,11 @@ class _MatchStatisticsDialogState extends State<_MatchStatisticsDialog> {
           key: _formKey,
           child: Column(
             children: [
-              const Text(
-                'Marque quem participou e informe os gols e assistências.',
+              Text(
+                widget.liveGoalsRecorded
+                    ? 'Marque quem participou. Gols e assistências são '
+                        'preenchidos pelos eventos ao vivo.'
+                    : 'Marque quem participou e informe os gols e assistências.',
               ),
               const SizedBox(height: 8),
               Expanded(
@@ -259,35 +266,44 @@ class _MatchStatisticsDialogState extends State<_MatchStatisticsDialog> {
                                 () => _participated[player.id] = value ?? false,
                               ),
                             ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _goals[player.id],
-                                    enabled: participated,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Gols',
-                                      isDense: true,
-                                    ),
-                                    validator: _validateCount,
-                                  ),
+                            if (widget.liveGoalsRecorded)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'Gols: ${_goals[player.id]!.text} • '
+                                  'Assistências: ${_assists[player.id]!.text}',
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _assists[player.id],
-                                    enabled: participated,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Assistências',
-                                      isDense: true,
+                              )
+                            else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _goals[player.id],
+                                      enabled: participated,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Gols',
+                                        isDense: true,
+                                      ),
+                                      validator: _validateCount,
                                     ),
-                                    validator: _validateCount,
                                   ),
-                                ),
-                              ],
-                            ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _assists[player.id],
+                                      enabled: participated,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Assistências',
+                                        isDense: true,
+                                      ),
+                                      validator: _validateCount,
+                                    ),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                       ),

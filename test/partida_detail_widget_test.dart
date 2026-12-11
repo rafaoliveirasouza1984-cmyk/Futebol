@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:futebol_racha/models/app_user.dart';
+import 'package:futebol_racha/models/football_group.dart';
 import 'package:futebol_racha/models/inscricao.dart';
 import 'package:futebol_racha/models/partida.dart';
 import 'package:futebol_racha/models/player_statistics.dart';
 import 'package:futebol_racha/providers/auth_provider.dart';
+import 'package:futebol_racha/providers/groups_provider.dart';
 import 'package:futebol_racha/providers/partidas_provider.dart';
 import 'package:futebol_racha/repositories/partidas_repository.dart';
 import 'package:futebol_racha/screens/partida_detail_screen.dart';
@@ -19,9 +21,13 @@ class _FakePartidasRepository extends Fake implements PartidasRepository {
   bool? lastWillAttend;
   String? lastAbsenceReason;
   String? lastAbsenceDetail;
+  String? lastScorerInscriptionId;
+  String? lastAssisterInscriptionId;
 
   @override
   Future<void> adminRemoverParticipante({
+    required String groupId,
+    required String partidaId,
     required String inscricaoId,
     required bool promoverProximo,
   }) async {
@@ -30,12 +36,16 @@ class _FakePartidasRepository extends Fake implements PartidasRepository {
   }
 
   @override
-  Future<void> inscreverMensalista(String partidaId) async {
+  Future<void> inscreverMensalista({
+    required String groupId,
+    required String partidaId,
+  }) async {
     lastMensalistaPartidaId = partidaId;
   }
 
   @override
   Future<void> inscreverConvidado({
+    required String groupId,
     required String partidaId,
     required String nomeConvidado,
     required FootballPosition posicao,
@@ -45,6 +55,7 @@ class _FakePartidasRepository extends Fake implements PartidasRepository {
 
   @override
   Future<void> definirPresencaMensalista({
+    required String groupId,
     required String partidaId,
     required bool vaiComparecer,
     String? motivo,
@@ -56,7 +67,22 @@ class _FakePartidasRepository extends Fake implements PartidasRepository {
   }
 
   @override
-  Future<List<MatchAbsence>> fetchAbsences(String partidaId) async => [];
+  Future<List<MatchAbsence>> fetchAbsences(
+    String groupId,
+    String partidaId,
+  ) async =>
+      [];
+
+  @override
+  Future<void> registerLiveGoal({
+    required String groupId,
+    required String partidaId,
+    required String scorerInscriptionId,
+    String? assisterInscriptionId,
+  }) async {
+    lastScorerInscriptionId = scorerInscriptionId;
+    lastAssisterInscriptionId = assisterInscriptionId;
+  }
 }
 
 void main() {
@@ -66,6 +92,7 @@ void main() {
 
   final samplePartidaAberta = Partida(
     id: 'partida-1',
+    grupoId: 'group-1',
     dataHora: DateTime(2026, 12, 12, 20, 0),
     local: 'Arena Society',
     valorAvulso: 25.0,
@@ -76,6 +103,7 @@ void main() {
 
   final samplePartidaFechada = Partida(
     id: 'partida-1',
+    grupoId: 'group-1',
     dataHora: DateTime(2026, 12, 12, 20, 0),
     local: 'Arena Society',
     valorAvulso: 25.0,
@@ -115,11 +143,23 @@ void main() {
     return ProviderScope(
       overrides: [
         currentUserProvider.overrideWithValue(user),
+        userGroupsProvider.overrideWith(
+          (ref) => Future.value([
+            FootballGroup(
+              id: 'group-1',
+              name: 'Grupo',
+              isAdmin: user.isAdmin,
+              isMensalista: true,
+            ),
+          ]),
+        ),
         partidasRepositoryProvider.overrideWithValue(repo),
         partidaStreamProvider('partida-1')
             .overrideWith((ref) => Stream.value(partida)),
         inscricoesStreamProvider('partida-1').overrideWith(
             (ref) => Stream.value(inscricoes ?? sampleInscricoes)),
+        liveGoalEventsStreamProvider('partida-1')
+            .overrideWith((ref) => Stream.value(const [])),
       ],
       child: const MaterialApp(
         home: PartidaDetailScreen(partidaId: 'partida-1'),
@@ -236,6 +276,52 @@ void main() {
 
     expect(repo.lastRemovedId, 'ins-1');
     expect(repo.lastPromoverProximo, isTrue);
+  });
+
+  testWidgets('admin can record a live goal for a confirmed player',
+      (tester) async {
+    const user = AppUser(
+      id: 'user-admin',
+      nome: 'Admin',
+      role: UserRole.admin,
+      ativo: true,
+    );
+    final repo = _FakePartidasRepository();
+    final players = [
+      ...sampleInscricoes,
+      Inscricao(
+        id: 'ins-3',
+        partidaId: 'partida-1',
+        usuarioId: 'user-2',
+        nomeParticipante: 'Maria',
+        tipo: TipoParticipante.mensalista,
+        statusLista: StatusLista.confirmado,
+        createdAt: DateTime(2026, 12, 8, 10, 10),
+      ),
+    ];
+
+    await tester.pumpWidget(buildSubject(
+      user: user,
+      partida: samplePartidaAberta,
+      repo: repo,
+      inscricoes: players,
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('Placar ao vivo'),
+      250,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text('Placar ao vivo: 0 gols • 0 assistências'), findsOneWidget);
+    await tester.tap(find.byTooltip('Registrar gol'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar').last);
+    await tester.pumpAndSettle();
+
+    expect(repo.lastScorerInscriptionId, 'ins-1');
+    expect(repo.lastAssisterInscriptionId, isNull);
   });
 
   testWidgets('admin can start a draw with two confirmed players',

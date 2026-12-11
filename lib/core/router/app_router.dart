@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../screens/auth_screen.dart';
 import '../../screens/blocked_account_screen.dart';
 import '../../screens/home_screen.dart';
+import '../../screens/group_management_screen.dart';
 import '../../screens/partida_detail_screen.dart';
 import '../../screens/profile_screen.dart';
 import '../../screens/splash_screen.dart';
@@ -17,6 +18,7 @@ abstract final class AppRoutes {
   static const String home = '/home';
   static const String profile = '/profile';
   static const String statistics = '/statistics';
+  static const String groups = '/groups';
   static const String partida = '/partida/:id';
 
   static String partidaPath(String id) => '/partida/$id';
@@ -72,6 +74,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.statistics,
         builder: (context, state) => const StatisticsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.groups,
+        builder: (context, state) => const GroupManagementScreen(),
       ),
       GoRoute(
         path: AppRoutes.partida,

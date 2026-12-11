@@ -28,6 +28,7 @@ enum PartidaStatus {
 class Partida {
   const Partida({
     required this.id,
+    required this.grupoId,
     required this.dataHora,
     required this.local,
     required this.valorAvulso,
@@ -37,6 +38,7 @@ class Partida {
   });
 
   final String id;
+  final String grupoId;
   final DateTime dataHora;
   final String local;
   final double valorAvulso;
@@ -56,6 +58,7 @@ class Partida {
 
     return Partida(
       id: map['id'].toString(),
+      grupoId: map['grupo_id'].toString(),
       dataHora: DateTime.parse(map['data_hora'].toString()),
       local: (map['local'] as String?) ?? '',
       valorAvulso: valor,
@@ -68,6 +71,7 @@ class Partida {
 
   Map<String, dynamic> toInsertMap() {
     return {
+      'grupo_id': grupoId,
       'data_hora': dataHora.toUtc().toIso8601String(),
       'local': local,
       'valor_avulso': valorAvulso,

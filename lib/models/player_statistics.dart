@@ -7,6 +7,7 @@ class MatchPlayerStatistics {
     required this.participou,
     required this.gols,
     required this.assistencias,
+    this.temEventos = false,
     this.notaMedia,
     this.minhaNota,
   });
@@ -18,6 +19,7 @@ class MatchPlayerStatistics {
   final bool participou;
   final int gols;
   final int assistencias;
+  final bool temEventos;
   final double? notaMedia;
   final int? minhaNota;
 
@@ -31,6 +33,7 @@ class MatchPlayerStatistics {
       participou: (map['participou'] as bool?) ?? false,
       gols: (map['gols'] as num?)?.toInt() ?? 0,
       assistencias: (map['assistencias'] as num?)?.toInt() ?? 0,
+      temEventos: (map['tem_eventos'] as bool?) ?? false,
       notaMedia: (map['nota_media'] as num?)?.toDouble(),
       minhaNota: (map['minha_nota'] as num?)?.toInt(),
     );

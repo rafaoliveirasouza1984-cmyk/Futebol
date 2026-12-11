@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/errors/error_translator.dart';
 import '../core/utils/formatters.dart';
 import '../models/player_statistics.dart';
+import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
 
 class StatisticsScreen extends ConsumerStatefulWidget {
@@ -15,20 +16,20 @@ class StatisticsScreen extends ConsumerStatefulWidget {
 
 class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   late int _year;
-  late Future<_SeasonData> _data;
+  Future<_SeasonData>? _data;
+  String? _dataGroupId;
 
   @override
   void initState() {
     super.initState();
     _year = DateTime.now().year;
-    _data = _loadData();
   }
 
-  Future<_SeasonData> _loadData() async {
+  Future<_SeasonData> _loadData(String groupId) async {
     final repository = ref.read(partidasRepositoryProvider);
     final results = await Future.wait([
-      repository.fetchSeasonRanking(_year),
-      repository.fetchSeasonHistory(_year),
+      repository.fetchSeasonRanking(groupId, _year),
+      repository.fetchSeasonHistory(groupId, _year),
     ]);
     return _SeasonData(
       ranking: results[0] as List<SeasonRankingEntry>,
@@ -37,14 +38,23 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   }
 
   void _selectYear(int year) {
+    final groupId = ref.read(currentGroupProvider)?.id;
     setState(() {
       _year = year;
-      _data = _loadData();
+      if (groupId != null) {
+        _dataGroupId = groupId;
+        _data = _loadData(groupId);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final group = ref.watch(currentGroupProvider);
+    if (group != null && _dataGroupId != group.id) {
+      _dataGroupId = group.id;
+      _data = _loadData(group.id);
+    }
     return DefaultTabController(
       length: 4,
       child: Scaffold(
@@ -63,6 +73,12 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
         body: FutureBuilder<_SeasonData>(
           future: _data,
           builder: (context, snapshot) {
+            if (group == null) {
+              return const Center(
+                child:
+                    Text('Selecione um grupo para consultar as estatísticas.'),
+              );
+            }
             if (snapshot.hasError) {
               return Center(
                 child: Padding(
@@ -76,7 +92,9 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
-                        onPressed: () => setState(() => _data = _loadData()),
+                        onPressed: () => setState(
+                          () => _data = _loadData(group.id),
+                        ),
                         icon: const Icon(Icons.refresh),
                         label: const Text('Tentar novamente'),
                       ),
