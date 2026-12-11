@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors/error_translator.dart';
 import '../core/utils/formatters.dart';
+import '../models/app_user.dart';
 import '../models/inscricao.dart';
 import '../models/partida.dart';
+import '../models/player_statistics.dart';
 import '../providers/auth_provider.dart';
 import '../providers/partidas_provider.dart';
+import '../services/team_draw_service.dart';
+import '../widgets/match_statistics_dialogs.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/team_draw_dialog.dart';
 
 class PartidaDetailScreen extends ConsumerStatefulWidget {
   const PartidaDetailScreen({
@@ -24,11 +29,42 @@ class PartidaDetailScreen extends ConsumerStatefulWidget {
 
 class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
   bool _isMutating = false;
+  bool _isLoadingAbsences = true;
+  Object? _absenceError;
+  List<MatchAbsence> _absences = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAbsences();
+  }
+
+  Future<void> _loadAbsences() async {
+    setState(() {
+      _isLoadingAbsences = true;
+      _absenceError = null;
+    });
+    try {
+      final absences = await ref
+          .read(partidasRepositoryProvider)
+          .fetchAbsences(widget.partidaId);
+      if (!mounted) return;
+      setState(() {
+        _absences = absences;
+        _isLoadingAbsences = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _absenceError = error;
+        _isLoadingAbsences = false;
+      });
+    }
+  }
 
   Future<void> _toggleStatus(Partida partida) async {
-    final novoStatus = partida.isAberta
-        ? PartidaStatus.fechada
-        : PartidaStatus.aberta;
+    final novoStatus =
+        partida.isAberta ? PartidaStatus.fechada : PartidaStatus.aberta;
 
     setState(() => _isMutating = true);
     try {
@@ -50,6 +86,178 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
     }
   }
 
+  Future<void> _finalizarPartida(Partida partida) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Finalizar partida?'),
+        content: const Text(
+          'A lista será encerrada e os dados pós-jogo ficarão disponíveis.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Finalizar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isMutating = true);
+    try {
+      await ref.read(partidasRepositoryProvider).atualizarStatusPartida(
+            partidaId: partida.id,
+            novoStatus: PartidaStatus.finalizada,
+          );
+      if (mounted) {
+        showSuccessSnackBar(context, 'Partida finalizada.');
+      }
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _registrarEstatisticas(
+    Partida partida,
+    List<Inscricao> confirmados,
+  ) async {
+    setState(() => _isMutating = true);
+    try {
+      final repository = ref.read(partidasRepositoryProvider);
+      final existing = await repository.fetchMatchStatistics(partida.id);
+      if (!mounted) return;
+      final statistics = await showMatchStatisticsDialog(
+        context,
+        players: confirmados,
+        existingStatistics: existing,
+      );
+      if (statistics == null || !mounted) return;
+      await repository.saveMatchStatistics(
+        partidaId: partida.id,
+        statistics: statistics,
+      );
+      if (mounted) {
+        showSuccessSnackBar(context, 'Estatísticas da partida salvas.');
+      }
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _avaliarJogadores(Partida partida, String usuarioId) async {
+    setState(() => _isMutating = true);
+    try {
+      final repository = ref.read(partidasRepositoryProvider);
+      final statistics = await repository.fetchMatchStatistics(partida.id);
+      if (!mounted) return;
+
+      final currentPlayer = statistics.where(
+        (player) => player.usuarioId == usuarioId,
+      );
+      if (currentPlayer.isEmpty ||
+          !currentPlayer.first.estatisticasRegistradas) {
+        showErrorSnackBar(
+          context,
+          Exception('O administrador ainda não registrou a participação.'),
+        );
+        return;
+      }
+      if (!currentPlayer.first.participou) {
+        showErrorSnackBar(
+          context,
+          Exception('A avaliação fica disponível somente a quem participou.'),
+        );
+        return;
+      }
+
+      final players = statistics
+          .where(
+            (player) =>
+                player.participou &&
+                player.inscricaoId != currentPlayer.first.inscricaoId,
+          )
+          .toList();
+      if (players.isEmpty) {
+        showSuccessSnackBar(
+            context, 'Não há outros participantes para avaliar.');
+        return;
+      }
+
+      final ratings = await showPlayerRatingsDialog(context, players: players);
+      if (ratings == null || !mounted) return;
+      await repository.submitPlayerRatings(
+        partidaId: partida.id,
+        ratings: ratings,
+      );
+      if (mounted) {
+        showSuccessSnackBar(context, 'Avaliações pós-jogo enviadas.');
+      }
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _informarAusencia({MatchAbsence? currentAbsence}) async {
+    final result = await showAbsenceReasonDialog(
+      context,
+      currentAbsence: currentAbsence,
+    );
+    if (result == null || !mounted) return;
+
+    setState(() => _isMutating = true);
+    try {
+      await ref.read(partidasRepositoryProvider).definirPresencaMensalista(
+            partidaId: widget.partidaId,
+            vaiComparecer: false,
+            motivo: result.motivo,
+            detalhe: result.detalhe,
+          );
+      await _loadAbsences();
+      if (mounted) {
+        showSuccessSnackBar(
+          context,
+          'Ausência registrada e vaga liberada.',
+        );
+      }
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _retomarInscricao() async {
+    setState(() => _isMutating = true);
+    try {
+      await ref.read(partidasRepositoryProvider).definirPresencaMensalista(
+            partidaId: widget.partidaId,
+            vaiComparecer: true,
+          );
+      await _loadAbsences();
+      if (mounted) {
+        showSuccessSnackBar(
+          context,
+          'Inscrição retomada; sua posição depende das vagas disponíveis.',
+        );
+      }
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
   Future<void> _inscreverMensalista() async {
     setState(() => _isMutating = true);
     try {
@@ -66,7 +274,7 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
   }
 
   Future<void> _openAdicionarConvidadoSheet() async {
-    final nome = await showModalBottomSheet<String>(
+    final convidado = await showModalBottomSheet<_ConvidadoCadastro>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -76,21 +284,57 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
       builder: (context) => const _AdicionarConvidadoSheet(),
     );
 
-    if (nome == null || nome.trim().isEmpty || !mounted) return;
+    if (convidado == null || !mounted) return;
 
     setState(() => _isMutating = true);
     try {
       await ref.read(partidasRepositoryProvider).inscreverConvidado(
             partidaId: widget.partidaId,
-            nomeConvidado: nome.trim(),
+            nomeConvidado: convidado.nome,
+            posicao: convidado.posicao,
           );
       if (!mounted) return;
       showSuccessSnackBar(
         context,
-        'Convidado "${nome.trim()}" adicionado à lista!',
+        'Convidado "${convidado.nome}" adicionado à lista!',
       );
     } catch (e) {
       if (mounted) showErrorSnackBar(context, e);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
+  Future<void> _sortearTimes(List<Inscricao> confirmados) async {
+    setState(() => _isMutating = true);
+    try {
+      final userIds = confirmados
+          .where((inscricao) => !inscricao.isConvidado)
+          .map((inscricao) => inscricao.usuarioId)
+          .whereType<String>()
+          .toList();
+      final positions = await ref
+          .read(partidasRepositoryProvider)
+          .fetchPlayerPositions(userIds);
+
+      if (!mounted) return;
+      final players = confirmados.map((inscricao) {
+        final position = inscricao.isConvidado
+            ? inscricao.posicao
+            : positions[inscricao.usuarioId] ?? inscricao.posicao;
+        return TeamDrawPlayer(
+          id: inscricao.id,
+          name: inscricao.nomeParticipante,
+          position: position,
+          skillLevel: 3,
+        );
+      }).toList();
+
+      final teams = await showTeamDrawSetupDialog(context, players);
+      if (teams == null || !mounted) return;
+      await showDrawnTeamsDialog(context, teams);
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
     } finally {
       if (mounted) setState(() => _isMutating = false);
     }
@@ -191,6 +435,20 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
               final confirmados =
                   inscricoes.where((i) => i.isConfirmado).toList();
               final espera = inscricoes.where((i) => i.isEspera).toList();
+              Inscricao? inscricaoAtual;
+              for (final inscricao in inscricoes) {
+                if (inscricao.usuarioId == user?.id) {
+                  inscricaoAtual = inscricao;
+                  break;
+                }
+              }
+              MatchAbsence? ausenciaAtual;
+              for (final ausencia in _absences) {
+                if (ausencia.usuarioId == user?.id) {
+                  ausenciaAtual = ausencia;
+                  break;
+                }
+              }
 
               return Column(
                 children: [
@@ -205,7 +463,53 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                           isAdmin: isAdmin,
                           isMutating: _isMutating,
                           onToggleStatus: () => _toggleStatus(partida),
+                          onFinalize: () => _finalizarPartida(partida),
                         ),
+                        if (_absenceError != null)
+                          Card(
+                            child: ListTile(
+                              leading: const Icon(Icons.error_outline),
+                              title: Text(
+                                translateSupabaseError(_absenceError!),
+                              ),
+                              trailing: IconButton(
+                                tooltip: 'Tentar novamente',
+                                onPressed:
+                                    _isLoadingAbsences ? null : _loadAbsences,
+                                icon: const Icon(Icons.refresh),
+                              ),
+                            ),
+                          ),
+                        if (_isLoadingAbsences &&
+                            inscricaoAtual?.isRecusado == true)
+                          const LinearProgressIndicator(),
+                        if (_absences.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Card(
+                            child: Column(
+                              children: [
+                                for (var index = 0;
+                                    index < _absences.length;
+                                    index++) ...[
+                                  if (index > 0) const Divider(height: 1),
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.event_busy_outlined,
+                                    ),
+                                    title: Text(
+                                      isAdmin
+                                          ? _absences[index].nome
+                                          : 'Sua ausência está registrada',
+                                    ),
+                                    subtitle: Text(
+                                      _absences[index].motivoLabel,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 20),
                         _SectionHeader(
                           title: 'Confirmados',
@@ -213,6 +517,19 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                               '${confirmados.length} / ${partida.limiteVagas}',
                           color: Theme.of(context).colorScheme.primary,
                         ),
+                        if (isAdmin && confirmados.length >= 2) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _isMutating || confirmados.length < 2
+                                  ? null
+                                  : () => _sortearTimes(confirmados),
+                              icon: const Icon(Icons.shuffle),
+                              label: const Text('Sortear times'),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         if (confirmados.isEmpty)
                           const _EmptyListCard(
@@ -222,13 +539,15 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                           Card(
                             child: Column(
                               children: [
-                                for (var i = 0; i < confirmados.length; i++) ...[
+                                for (var i = 0;
+                                    i < confirmados.length;
+                                    i++) ...[
                                   if (i > 0) const Divider(height: 1),
                                   _ParticipanteTile(
                                     numero: i + 1,
                                     inscricao: confirmados[i],
-                                    isCurrentUser: confirmados[i].usuarioId ==
-                                        user?.id,
+                                    isCurrentUser:
+                                        confirmados[i].usuarioId == user?.id,
                                     isAdmin: isAdmin,
                                     isEspera: false,
                                     onDelete: _isMutating
@@ -241,6 +560,40 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                               ],
                             ),
                           ),
+                        if (isAdmin && partida.isFinalizada) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _isMutating
+                                  ? null
+                                  : () => _registrarEstatisticas(
+                                        partida,
+                                        confirmados,
+                                      ),
+                              icon: const Icon(Icons.edit_note),
+                              label: const Text('Registrar estatísticas'),
+                            ),
+                          ),
+                        ],
+                        if (!isAdmin &&
+                            partida.isFinalizada &&
+                            inscricaoAtual?.isConfirmado == true) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _isMutating || user == null
+                                  ? null
+                                  : () => _avaliarJogadores(
+                                        partida,
+                                        user.id,
+                                      ),
+                              icon: const Icon(Icons.star_outline),
+                              label: const Text('Avaliar jogadores'),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 20),
                         _SectionHeader(
                           title: 'Fila de Espera',
@@ -278,10 +631,29 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                       ],
                     ),
                   ),
-                  if (partida.isAberta)
+                  if (!isAdmin &&
+                      !partida.isFinalizada &&
+                      (partida.isAberta ||
+                          ausenciaAtual != null ||
+                          inscricaoAtual?.isConfirmado == true ||
+                          inscricaoAtual?.isEspera == true))
                     _MensalistaActionsBar(
                       isMutating: _isMutating,
+                      showEuVou: partida.isAberta &&
+                          (inscricaoAtual == null ||
+                              (inscricaoAtual.isRecusado &&
+                                  ausenciaAtual == null)),
+                      showAbsence: !partida.dataHora.isBefore(DateTime.now()) &&
+                          inscricaoAtual != null &&
+                          (inscricaoAtual.isConfirmado ||
+                              inscricaoAtual.isEspera ||
+                              ausenciaAtual != null),
+                      showResume: ausenciaAtual != null,
+                      showConvidado: partida.isAberta && ausenciaAtual == null,
                       onEuVou: _inscreverMensalista,
+                      onAbsence: () =>
+                          _informarAusencia(currentAbsence: ausenciaAtual),
+                      onResume: _retomarInscricao,
                       onAdicionarConvidado: _openAdicionarConvidadoSheet,
                     ),
                 ],
@@ -302,6 +674,7 @@ class _PartidaHeaderCard extends StatelessWidget {
     required this.isAdmin,
     required this.isMutating,
     required this.onToggleStatus,
+    required this.onFinalize,
   });
 
   final Partida partida;
@@ -310,6 +683,7 @@ class _PartidaHeaderCard extends StatelessWidget {
   final bool isAdmin;
   final bool isMutating;
   final VoidCallback onToggleStatus;
+  final VoidCallback onFinalize;
 
   @override
   Widget build(BuildContext context) {
@@ -420,6 +794,14 @@ class _PartidaHeaderCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade600,
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: isMutating ? null : onFinalize,
+                            icon: const Icon(Icons.flag_outlined),
+                            label: const Text('Finalizar partida'),
                           ),
                         ),
                       ],
@@ -595,12 +977,24 @@ class _ParticipanteTile extends StatelessWidget {
 class _MensalistaActionsBar extends StatelessWidget {
   const _MensalistaActionsBar({
     required this.isMutating,
+    required this.showEuVou,
+    required this.showAbsence,
+    required this.showResume,
+    required this.showConvidado,
     required this.onEuVou,
+    required this.onAbsence,
+    required this.onResume,
     required this.onAdicionarConvidado,
   });
 
   final bool isMutating;
+  final bool showEuVou;
+  final bool showAbsence;
+  final bool showResume;
+  final bool showConvidado;
   final VoidCallback onEuVou;
+  final VoidCallback onAbsence;
+  final VoidCallback onResume;
   final VoidCallback onAdicionarConvidado;
 
   @override
@@ -620,37 +1014,61 @@ class _MensalistaActionsBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: isMutating ? null : onEuVou,
-                icon: isMutating
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.check_circle_outline),
-                label: const Text('Eu Vou'),
+            if (showEuVou)
+              SizedBox(
+                width: showConvidado ? null : double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: isMutating ? null : onEuVou,
+                  icon: isMutating
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_circle_outline),
+                  label: const Text('Eu Vou'),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
+            if (showAbsence)
+              OutlinedButton.icon(
+                onPressed: isMutating ? null : onAbsence,
+                icon: const Icon(Icons.event_busy_outlined),
+                label: const Text('Não vou'),
+              ),
+            if (showResume)
+              FilledButton.tonalIcon(
+                onPressed: isMutating ? null : onResume,
+                icon: const Icon(Icons.undo),
+                label: const Text('Voltar para lista'),
+              ),
+            if (showConvidado)
+              OutlinedButton.icon(
                 onPressed: isMutating ? null : onAdicionarConvidado,
                 icon: const Icon(Icons.person_add_alt_1_outlined),
                 label: const Text('Convidado'),
               ),
-            ),
           ],
         ),
       ),
     );
   }
+}
+
+class _ConvidadoCadastro {
+  const _ConvidadoCadastro({
+    required this.nome,
+    required this.posicao,
+  });
+
+  final String nome;
+  final FootballPosition posicao;
 }
 
 class _AdicionarConvidadoSheet extends StatefulWidget {
@@ -664,6 +1082,7 @@ class _AdicionarConvidadoSheet extends StatefulWidget {
 class _AdicionarConvidadoSheetState extends State<_AdicionarConvidadoSheet> {
   final _formKey = GlobalKey<FormState>();
   final _nomeController = TextEditingController();
+  FootballPosition? _selectedPosition;
 
   @override
   void dispose() {
@@ -673,7 +1092,14 @@ class _AdicionarConvidadoSheetState extends State<_AdicionarConvidadoSheet> {
 
   void _confirm() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    Navigator.of(context).pop(_nomeController.text.trim());
+    final position = _selectedPosition;
+    if (position == null) return;
+    Navigator.of(context).pop(
+      _ConvidadoCadastro(
+        nome: _nomeController.text.trim(),
+        posicao: position,
+      ),
+    );
   }
 
   @override
@@ -707,7 +1133,7 @@ class _AdicionarConvidadoSheetState extends State<_AdicionarConvidadoSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Informe o nome completo do convidado para incluí-lo na lista.',
+              'Informe o nome e a posição do convidado.',
               style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
             ),
             const SizedBox(height: 16),
@@ -728,6 +1154,27 @@ class _AdicionarConvidadoSheetState extends State<_AdicionarConvidadoSheet> {
                 }
                 return null;
               },
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<FootballPosition>(
+              initialValue: _selectedPosition,
+              decoration: const InputDecoration(
+                labelText: 'Posição em campo',
+                prefixIcon: Icon(Icons.sports_soccer),
+              ),
+              items: FootballPosition.values
+                  .map(
+                    (position) => DropdownMenuItem(
+                      value: position,
+                      child: Text(position.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (position) {
+                setState(() => _selectedPosition = position);
+              },
+              validator: (position) =>
+                  position == null ? 'Selecione a posição.' : null,
             ),
             const SizedBox(height: 20),
             ElevatedButton(

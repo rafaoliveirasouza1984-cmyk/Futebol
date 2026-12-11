@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:futebol_racha/models/app_user.dart';
 import 'package:futebol_racha/models/inscricao.dart';
 import 'package:futebol_racha/models/partida.dart';
+import 'package:futebol_racha/models/player_statistics.dart';
 import 'package:futebol_racha/providers/auth_provider.dart';
 import 'package:futebol_racha/providers/partidas_provider.dart';
 import 'package:futebol_racha/repositories/partidas_repository.dart';
@@ -15,6 +16,9 @@ class _FakePartidasRepository extends Fake implements PartidasRepository {
   bool? lastPromoverProximo;
   String? lastMensalistaPartidaId;
   String? lastConvidadoNome;
+  bool? lastWillAttend;
+  String? lastAbsenceReason;
+  String? lastAbsenceDetail;
 
   @override
   Future<void> adminRemoverParticipante({
@@ -34,9 +38,25 @@ class _FakePartidasRepository extends Fake implements PartidasRepository {
   Future<void> inscreverConvidado({
     required String partidaId,
     required String nomeConvidado,
+    required FootballPosition posicao,
   }) async {
     lastConvidadoNome = nomeConvidado;
   }
+
+  @override
+  Future<void> definirPresencaMensalista({
+    required String partidaId,
+    required bool vaiComparecer,
+    String? motivo,
+    String? detalhe,
+  }) async {
+    lastWillAttend = vaiComparecer;
+    lastAbsenceReason = motivo;
+    lastAbsenceDetail = detalhe;
+  }
+
+  @override
+  Future<List<MatchAbsence>> fetchAbsences(String partidaId) async => [];
 }
 
 void main() {
@@ -90,6 +110,7 @@ void main() {
     required AppUser user,
     required Partida partida,
     required _FakePartidasRepository repo,
+    List<Inscricao>? inscricoes,
   }) {
     return ProviderScope(
       overrides: [
@@ -97,8 +118,8 @@ void main() {
         partidasRepositoryProvider.overrideWithValue(repo),
         partidaStreamProvider('partida-1')
             .overrideWith((ref) => Stream.value(partida)),
-        inscricoesStreamProvider('partida-1')
-            .overrideWith((ref) => Stream.value(sampleInscricoes)),
+        inscricoesStreamProvider('partida-1').overrideWith(
+            (ref) => Stream.value(inscricoes ?? sampleInscricoes)),
       ],
       child: const MaterialApp(
         home: PartidaDetailScreen(partidaId: 'partida-1'),
@@ -123,10 +144,12 @@ void main() {
 
     expect(find.byIcon(Icons.delete_outline), findsNothing);
     expect(find.text('Trava de Lista (Admin)'), findsNothing);
+    expect(find.text('Sortear times'), findsNothing);
     expect(find.text('1 / 14 Confirmados'), findsOneWidget);
-    expect(find.text('Eu Vou'), findsOneWidget);
+    expect(find.text('Eu Vou'), findsNothing);
+    expect(find.text('Não vou'), findsOneWidget);
     expect(find.text('Convidado'), findsNWidgets(2));
-    });
+  });
 
   testWidgets('hides mensalista action buttons when partida is fechada',
       (tester) async {
@@ -145,7 +168,36 @@ void main() {
 
     expect(find.text('Eu Vou'), findsNothing);
     expect(find.text('Convidado'), findsOneWidget);
-    });
+  });
+
+  testWidgets('mensalista can report a family absence and release the place',
+      (tester) async {
+    final repo = _FakePartidasRepository();
+    const mensalista = AppUser(
+      id: 'user-mensalista',
+      nome: 'João Mensalista',
+      role: UserRole.mensalista,
+      ativo: true,
+    );
+
+    await tester.pumpWidget(
+      buildSubject(user: mensalista, partida: samplePartidaAberta, repo: repo),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Não vou'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trabalho').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pessoal/Família').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar ausência'));
+    await tester.pumpAndSettle();
+
+    expect(repo.lastWillAttend, isFalse);
+    expect(repo.lastAbsenceReason, 'pessoal_familia');
+    expect(repo.lastAbsenceDetail, isNull);
+  });
 
   testWidgets('admin sees trash icon and confirmation dialog options',
       (tester) async {
@@ -184,5 +236,41 @@ void main() {
 
     expect(repo.lastRemovedId, 'ins-1');
     expect(repo.lastPromoverProximo, isTrue);
+  });
+
+  testWidgets('admin can start a draw with two confirmed players',
+      (tester) async {
+    final repo = _FakePartidasRepository();
+    const admin = AppUser(
+      id: 'user-admin',
+      nome: 'Admin',
+      role: UserRole.admin,
+      ativo: true,
+    );
+    final inscriptions = [
+      sampleInscricoes.first,
+      Inscricao(
+        id: 'ins-3',
+        partidaId: 'partida-1',
+        usuarioId: 'user-2',
+        nomeParticipante: 'Ana',
+        tipo: TipoParticipante.mensalista,
+        statusLista: StatusLista.confirmado,
+        createdAt: DateTime(2026, 12, 8, 10, 10),
+      ),
+      sampleInscricoes.last,
+    ];
+
+    await tester.pumpWidget(
+      buildSubject(
+        user: admin,
+        partida: samplePartidaAberta,
+        repo: repo,
+        inscricoes: inscriptions,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sortear times'), findsOneWidget);
   });
 }

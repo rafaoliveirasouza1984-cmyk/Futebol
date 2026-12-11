@@ -1,8 +1,10 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/supabase_constants.dart';
+import '../models/app_user.dart';
 import '../models/inscricao.dart';
 import '../models/partida.dart';
+import '../models/player_statistics.dart';
 
 class PartidasRepository {
   PartidasRepository(this._client);
@@ -32,6 +34,24 @@ class PartidasRepository {
         .eq('partida_id', partidaId)
         .order('created_at', ascending: true)
         .map((rows) => rows.map(Inscricao.fromMap).toList());
+  }
+
+  Future<Map<String, FootballPosition?>> fetchPlayerPositions(
+    List<String> userIds,
+  ) async {
+    final uniqueIds = userIds.toSet().toList();
+    if (uniqueIds.isEmpty) return {};
+
+    final rows = await _client.rpc(
+      SupabaseRpcs.buscarPosicoesDosJogadores,
+      params: {SupabaseRpcParams.usuarioIds: uniqueIds},
+    ) as List<dynamic>;
+
+    return {
+      for (final row in rows.cast<Map<String, dynamic>>())
+        row['id'].toString():
+            FootballPosition.fromString(row['posicao'] as String?),
+    };
   }
 
   Future<void> criarPartida({
@@ -73,13 +93,14 @@ class PartidasRepository {
   Future<void> inscreverConvidado({
     required String partidaId,
     required String nomeConvidado,
+    required FootballPosition posicao,
   }) async {
     await _client.rpc(
-      SupabaseRpcs.inscreverParticipante,
+      SupabaseRpcs.inscreverConvidadoComPosicao,
       params: {
         SupabaseRpcParams.partidaId: partidaId,
-        SupabaseRpcParams.tipo: TipoParticipante.convidado.value,
         SupabaseRpcParams.nomeParticipante: nomeConvidado.trim(),
+        SupabaseRpcParams.posicao: posicao.value,
       },
     );
   }
@@ -95,5 +116,89 @@ class PartidasRepository {
         SupabaseRpcParams.promoverProximo: promoverProximo,
       },
     );
+  }
+
+  Future<void> definirPresencaMensalista({
+    required String partidaId,
+    required bool vaiComparecer,
+    String? motivo,
+    String? detalhe,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.mensalistaDefinirPresenca,
+      params: {
+        SupabaseRpcParams.partidaId: partidaId,
+        SupabaseRpcParams.vaiComparecer: vaiComparecer,
+        SupabaseRpcParams.motivo: motivo,
+        SupabaseRpcParams.detalhe: detalhe,
+      },
+    );
+  }
+
+  Future<List<MatchAbsence>> fetchAbsences(String partidaId) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.buscarAusenciasPartida,
+      params: {SupabaseRpcParams.partidaId: partidaId},
+    );
+    return _rpcRows(rows).map(MatchAbsence.fromMap).toList();
+  }
+
+  Future<List<MatchPlayerStatistics>> fetchMatchStatistics(
+    String partidaId,
+  ) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.buscarEstatisticasPartida,
+      params: {SupabaseRpcParams.partidaId: partidaId},
+    );
+    return _rpcRows(rows).map(MatchPlayerStatistics.fromMap).toList();
+  }
+
+  Future<void> saveMatchStatistics({
+    required String partidaId,
+    required List<Map<String, dynamic>> statistics,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.adminSalvarEstatisticasPartida,
+      params: {
+        SupabaseRpcParams.partidaId: partidaId,
+        SupabaseRpcParams.estatisticas: statistics,
+      },
+    );
+  }
+
+  Future<void> submitPlayerRatings({
+    required String partidaId,
+    required List<Map<String, dynamic>> ratings,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.registrarAvaliacoesJogadores,
+      params: {
+        SupabaseRpcParams.partidaId: partidaId,
+        SupabaseRpcParams.avaliacoes: ratings,
+      },
+    );
+  }
+
+  Future<List<SeasonRankingEntry>> fetchSeasonRanking(int year) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.buscarRankingTemporada,
+      params: {SupabaseRpcParams.ano: year},
+    );
+    return _rpcRows(rows).map(SeasonRankingEntry.fromMap).toList();
+  }
+
+  Future<List<SeasonHistoryEntry>> fetchSeasonHistory(int year) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.buscarHistoricoTemporada,
+      params: {SupabaseRpcParams.ano: year},
+    );
+    return _rpcRows(rows).map(SeasonHistoryEntry.fromMap).toList();
+  }
+
+  List<Map<String, dynamic>> _rpcRows(dynamic result) {
+    if (result is! List) {
+      throw const FormatException('Resposta inesperada do Supabase.');
+    }
+    return result.cast<Map<String, dynamic>>();
   }
 }

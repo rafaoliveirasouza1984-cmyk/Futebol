@@ -1,3 +1,5 @@
+import 'app_user.dart';
+
 enum TipoParticipante {
   mensalista('mensalista'),
   convidado('convidado');
@@ -44,6 +46,7 @@ class Inscricao {
     required this.partidaId,
     this.usuarioId,
     required this.nomeParticipante,
+    this.posicao,
     required this.tipo,
     this.adicionadoPor,
     required this.statusLista,
@@ -54,6 +57,7 @@ class Inscricao {
   final String partidaId;
   final String? usuarioId;
   final String nomeParticipante;
+  final FootballPosition? posicao;
   final TipoParticipante tipo;
   final String? adicionadoPor;
   final StatusLista statusLista;
@@ -70,6 +74,7 @@ class Inscricao {
       partidaId: map['partida_id'].toString(),
       usuarioId: map['usuario_id']?.toString(),
       nomeParticipante: (map['nome_participante'] as String?) ?? 'Sem nome',
+      posicao: FootballPosition.fromString(map['posicao'] as String?),
       tipo: TipoParticipante.fromString(map['tipo'] as String?),
       adicionadoPor: map['adicionado_por']?.toString(),
       statusLista: StatusLista.fromString(map['status_lista'] as String?),

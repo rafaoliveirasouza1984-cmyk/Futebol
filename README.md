@@ -6,8 +6,12 @@ Aplicativo mobile em Flutter (Android e iOS) para gestão de partidas de futebol
 
 - **Autenticação & Controle de Acesso (`AuthScreen`, `BlockedAccountScreen`)**:
   - Login e cadastro por e-mail/senha via Supabase Auth.
+  - Seleção obrigatória da posição em campo no cadastro.
   - Carregamento automático do perfil na tabela `users`.
   - Bloqueio imediato de acesso caso `ativo == false`.
+- **Perfil do Jogador (`ProfileScreen`)**:
+  - Atualização da posição, clube do coração e foto de perfil.
+  - Fotos armazenadas no bucket público `profile-photos` do Supabase Storage.
 - **Home / Próximas Partidas (`HomeScreen`)**:
   - Stream em tempo real da tabela `partidas` ordenada por `data_hora`.
   - Exibição de local, data/hora, valor avulso, vagas e badge de status.
@@ -20,6 +24,18 @@ Aplicativo mobile em Flutter (Android e iOS) para gestão de partidas de futebol
   - Ações quando `status == 'aberta'`: **Eu Vou** (`inscrever_participante`) e **Adicionar Convidado** via Bottom Sheet.
   - Ícone de lixeira visível exclusivamente para `admin`, com `AlertDialog` perguntando entre **Remover e Promover**, **Apenas Remover** e **Cancelar** (`admin_remover_participante`).
   - Mensagens amigáveis em português (`SnackBar`) para exceções das RPCs.
+- **Sorteio de Times**:
+  - Administradores podem avaliar os confirmados de 1 a 5 em cada sorteio e escolher de 2 a 4 times.
+  - O sorteio equilibra nível técnico e distribui posições; o resultado é temporário e não fica salvo na partida.
+  - A posição de convidados é informada ao adicioná-los.
+- **Estatísticas e temporada**:
+  - Após finalizar a partida, o administrador registra presença, gols e assistências de cada confirmado.
+  - Jogadores presentes avaliam os demais de 1 a 10; as notas individuais ficam privadas e o app mostra somente as médias.
+  - A tela de estatísticas apresenta rankings de artilharia, assistências e notas, além do histórico anual.
+- **Aviso de ausência**:
+  - Mensalistas inscritos podem informar que não irão, selecionando Trabalho, Pessoal/Família, Outro motivo ou Sem motivo.
+  - A vaga é liberada e o próximo da fila é promovido quando houver uma vaga confirmada.
+  - O motivo fica visível somente ao próprio mensalista e aos administradores; o mensalista pode atualizar o motivo ou retomar a inscrição.
 
 ## Configuração
 
@@ -51,6 +67,15 @@ Aplicativo mobile em Flutter (Android e iOS) para gestão de partidas de futebol
 
 3. **Assinatura das RPCs no Supabase**:
    Verifique em `lib/core/constants/supabase_constants.dart` se o nome do parâmetro de nome do convidado na RPC `inscrever_participante` corresponde à sua função SQL (`p_nome_participante` por padrão).
+
+4. **Campos e armazenamento do perfil**:
+   Execute a migration `supabase/migrations/20261211094500_add_player_profile_fields.sql` no SQL Editor do Supabase. Ela adiciona os campos de posição e clube favorito, as permissões para atualização do próprio perfil e o bucket público de fotos. As fotos do bucket público podem ser acessadas por qualquer pessoa que tenha o URL.
+
+5. **Posição dos convidados**:
+   Execute também `supabase/migrations/20261211103000_add_guest_positions_and_draw_rpc.sql`. A nova RPC chama `inscrever_participante` existente para manter suas validações de partida, vagas e limite de convidados, e registra a posição selecionada.
+
+6. **Estatísticas, avaliações e ausências**:
+   Execute `supabase/migrations/20261211120000_add_match_statistics_attendance.sql` depois das migrations anteriores. Ela cria as tabelas e RPCs para presença, lançamento de estatísticas, avaliações pós-jogo e consulta dos rankings/histórico.
 
 ## Testes
 

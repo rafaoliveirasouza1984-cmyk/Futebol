@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/errors/error_translator.dart';
+import '../core/router/app_router.dart';
+import '../models/app_user.dart';
 import '../providers/auth_provider.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -21,6 +24,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _isSignUp = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
+  FootballPosition? _selectedPosition;
 
   @override
   void dispose() {
@@ -46,6 +50,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           email: _emailController.text,
           password: _passwordController.text,
           telefone: _telefoneController.text,
+          posicao: _selectedPosition!,
         );
 
         if (!mounted) return;
@@ -55,6 +60,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             'Cadastro criado! Confirme seu e-mail para entrar.',
           );
           setState(() => _isSignUp = false);
+        } else {
+          context.go(AppRoutes.profile);
         }
       } else {
         await controller.signIn(
@@ -76,6 +83,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   void _toggleMode() {
     setState(() {
       _isSignUp = !_isSignUp;
+      _selectedPosition = null;
       _formKey.currentState?.reset();
     });
   }
@@ -179,6 +187,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
+                          DropdownButtonFormField<FootballPosition>(
+                            initialValue: _selectedPosition,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Posição em campo',
+                              prefixIcon: Icon(Icons.sports_soccer),
+                            ),
+                            items: FootballPosition.values
+                                .map(
+                                  (position) => DropdownMenuItem(
+                                    value: position,
+                                    child: Text(position.label),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (position) {
+                              setState(() => _selectedPosition = position);
+                            },
+                            validator: (position) => position == null
+                                ? 'Selecione sua posição.'
+                                : null,
+                          ),
+                          const SizedBox(height: 14),
                         ],
                         TextFormField(
                           controller: _emailController,
@@ -202,7 +233,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           controller: _passwordController,
                           obscureText: _obscurePassword,
                           textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _isLoading ? null : _submit(),
+                          onFieldSubmitted: (_) =>
+                              _isLoading ? null : _submit(),
                           decoration: InputDecoration(
                             labelText: 'Senha',
                             prefixIcon: const Icon(Icons.lock_outline),

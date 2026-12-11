@@ -42,9 +42,23 @@ class HomeScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            tooltip: showFinalizadas
-                ? 'Ocultar finalizadas'
-                : 'Mostrar finalizadas',
+            tooltip: 'Meu perfil',
+            onPressed: () => context.push(AppRoutes.profile),
+            icon: user?.fotoUrl != null && user!.fotoUrl!.isNotEmpty
+                ? CircleAvatar(
+                    radius: 15,
+                    backgroundImage: NetworkImage(user.fotoUrl!),
+                  )
+                : const Icon(Icons.account_circle_outlined),
+          ),
+          IconButton(
+            tooltip: 'Estatísticas e rankings',
+            onPressed: () => context.push(AppRoutes.statistics),
+            icon: const Icon(Icons.emoji_events_outlined),
+          ),
+          IconButton(
+            tooltip:
+                showFinalizadas ? 'Ocultar finalizadas' : 'Mostrar finalizadas',
             onPressed: () {
               ref.read(showFinalizadasProvider.notifier).state =
                   !showFinalizadas;

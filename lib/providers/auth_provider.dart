@@ -126,6 +126,7 @@ class AuthController extends Notifier<AppAuthState> {
     required String nome,
     required String email,
     required String password,
+    required FootballPosition posicao,
     String? telefone,
   }) async {
     final repo = ref.read(authRepositoryProvider);
@@ -133,6 +134,7 @@ class AuthController extends Notifier<AppAuthState> {
       nome: nome,
       email: email,
       password: password,
+      posicao: posicao,
       telefone: telefone,
     );
 
@@ -146,6 +148,25 @@ class AuthController extends Notifier<AppAuthState> {
       state = AppAuthState.authenticated(profile);
     }
     return true;
+  }
+
+  Future<void> updateProfile({
+    required FootballPosition posicao,
+    required String clubeFavorito,
+    Uint8List? fotoBytes,
+    String? fotoMimeType,
+  }) async {
+    final repo = ref.read(authRepositoryProvider);
+    final profile = await repo.updateProfile(
+      posicao: posicao,
+      clubeFavorito: clubeFavorito,
+      fotoBytes: fotoBytes,
+      fotoMimeType: fotoMimeType,
+    );
+
+    state = profile.ativo
+        ? AppAuthState.authenticated(profile)
+        : AppAuthState.blocked(profile);
   }
 
   Future<void> signOut() async {

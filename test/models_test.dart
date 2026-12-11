@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:futebol_racha/models/app_user.dart';
 import 'package:futebol_racha/models/inscricao.dart';
 import 'package:futebol_racha/models/partida.dart';
+import 'package:futebol_racha/models/player_statistics.dart';
 
 void main() {
   group('AppUser', () {
@@ -19,6 +20,36 @@ void main() {
       expect(user.nome, 'Rafael');
       expect(user.isAdmin, isTrue);
       expect(user.ativo, isTrue);
+      expect(user.posicao, isNull);
+      expect(user.clubeFavorito, isNull);
+    });
+
+    test('parses position and favorite club', () {
+      final user = AppUser.fromMap({
+        'id': 'user-3',
+        'nome': 'Mariana',
+        'posicao': 'meia',
+        'clube_favorito': 'Flamengo',
+        'role': 'mensalista',
+        'ativo': true,
+      });
+
+      expect(user.posicao, FootballPosition.meia);
+      expect(user.clubeFavorito, 'Flamengo');
+      expect(user.toMap()['posicao'], 'meia');
+      expect(user.toMap()['clube_favorito'], 'Flamengo');
+    });
+
+    test('treats unknown positions as unset', () {
+      final user = AppUser.fromMap({
+        'id': 'user-4',
+        'nome': 'Carlos',
+        'posicao': 'técnico',
+        'role': 'mensalista',
+        'ativo': true,
+      });
+
+      expect(user.posicao, isNull);
     });
 
     test('defaults unknown role to mensalista and missing ativo to false', () {
@@ -59,6 +90,7 @@ void main() {
         'partida_id': 'p-1',
         'usuario_id': null,
         'nome_participante': 'Lucas Convidado',
+        'posicao': 'atacante',
         'tipo': 'convidado',
         'adicionado_por': 'user-2',
         'status_lista': 'espera',
@@ -66,9 +98,45 @@ void main() {
       });
 
       expect(inscricao.isConvidado, isTrue);
+      expect(inscricao.posicao, FootballPosition.atacante);
       expect(inscricao.isEspera, isTrue);
       expect(inscricao.isConfirmado, isFalse);
       expect(inscricao.adicionadoPor, 'user-2');
+    });
+  });
+
+  group('Player statistics', () {
+    test('parses match performance and optional average rating', () {
+      final statistics = MatchPlayerStatistics.fromMap({
+        'inscricao_id': 'ins-1',
+        'usuario_id': 'user-1',
+        'nome_participante': 'Rafael',
+        'estatisticas_registradas': true,
+        'participou': true,
+        'gols': 2,
+        'assistencias': 1,
+        'nota_media': 8.5,
+        'minha_nota': 9,
+      });
+
+      expect(statistics.nome, 'Rafael');
+      expect(statistics.estatisticasRegistradas, isTrue);
+      expect(statistics.gols, 2);
+      expect(statistics.assistencias, 1);
+      expect(statistics.notaMedia, 8.5);
+      expect(statistics.minhaNota, 9);
+    });
+
+    test('formats custom absence reasons for display', () {
+      final absence = MatchAbsence.fromMap({
+        'inscricao_id': 'ins-2',
+        'usuario_id': 'user-2',
+        'nome_participante': 'Ana',
+        'motivo': 'outro',
+        'detalhe': 'Consulta médica',
+      });
+
+      expect(absence.motivoLabel, 'Outro: Consulta médica');
     });
   });
 }
