@@ -6,6 +6,7 @@ import '../core/utils/formatters.dart';
 import '../models/player_statistics.dart';
 import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
+import '../widgets/responsive_content.dart';
 
 class StatisticsScreen extends ConsumerStatefulWidget {
   const StatisticsScreen({super.key});
@@ -70,93 +71,95 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             ],
           ),
         ),
-        body: FutureBuilder<_SeasonData>(
-          future: _data,
-          builder: (context, snapshot) {
-            if (group == null) {
-              return const Center(
-                child:
-                    Text('Selecione um grupo para consultar as estatísticas.'),
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        translateSupabaseError(snapshot.error!),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => setState(
-                          () => _data = _loadData(group.id),
+        body: ResponsiveContent(
+          child: FutureBuilder<_SeasonData>(
+            future: _data,
+            builder: (context, snapshot) {
+              if (group == null) {
+                return const Center(
+                  child: Text(
+                      'Selecione um grupo para consultar as estatísticas.'),
+                );
+              }
+              if (snapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          translateSupabaseError(snapshot.error!),
+                          textAlign: TextAlign.center,
                         ),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Tentar novamente'),
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => setState(
+                            () => _data = _loadData(group.id),
+                          ),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Tentar novamente'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
+                );
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-            final season = snapshot.data!;
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.event_available_outlined),
-                      const SizedBox(width: 8),
-                      const Text('Temporada:'),
-                      const SizedBox(width: 12),
-                      DropdownButton<int>(
-                        value: _year,
-                        items: [
-                          for (var year = DateTime.now().year;
-                              year >= DateTime.now().year - 5;
-                              year--)
-                            DropdownMenuItem(
-                              value: year,
-                              child: Text('$year'),
-                            ),
-                        ],
-                        onChanged: (year) {
-                          if (year != null) _selectYear(year);
-                        },
-                      ),
-                    ],
+              final season = snapshot.data!;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.event_available_outlined),
+                        const SizedBox(width: 8),
+                        const Text('Temporada:'),
+                        const SizedBox(width: 12),
+                        DropdownButton<int>(
+                          value: _year,
+                          items: [
+                            for (var year = DateTime.now().year;
+                                year >= DateTime.now().year - 5;
+                                year--)
+                              DropdownMenuItem(
+                                value: year,
+                                child: Text('$year'),
+                              ),
+                          ],
+                          onChanged: (year) {
+                            if (year != null) _selectYear(year);
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _RankingList(
-                        entries: season.ranking,
-                        value: (entry) => entry.gols,
-                        suffix: 'gols',
-                      ),
-                      _RankingList(
-                        entries: season.ranking,
-                        value: (entry) => entry.assistencias,
-                        suffix: 'assistências',
-                      ),
-                      _RatingRankingList(entries: season.ranking),
-                      _SeasonHistoryList(entries: season.history),
-                    ],
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _RankingList(
+                          entries: season.ranking,
+                          value: (entry) => entry.gols,
+                          suffix: 'gols',
+                        ),
+                        _RankingList(
+                          entries: season.ranking,
+                          value: (entry) => entry.assistencias,
+                          suffix: 'assistências',
+                        ),
+                        _RatingRankingList(entries: season.ranking),
+                        _SeasonHistoryList(entries: season.history),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

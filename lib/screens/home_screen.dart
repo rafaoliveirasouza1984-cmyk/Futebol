@@ -10,10 +10,19 @@ import '../providers/auth_provider.dart';
 import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
 import '../widgets/create_partida_sheet.dart';
+import '../widgets/responsive_content.dart';
 import '../widgets/status_badge.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(authControllerProvider.notifier).signOut();
+    } catch (error) {
+      if (context.mounted) showErrorSnackBar(context, error);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,6 +32,7 @@ class HomeScreen extends ConsumerWidget {
     final partidasAsync = ref.watch(filteredPartidasProvider);
     final showFinalizadas = ref.watch(showFinalizadasProvider);
     final isAdmin = group?.isAdmin ?? false;
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
 
     return Scaffold(
       appBar: AppBar(
@@ -36,6 +46,8 @@ class HomeScreen extends ConsumerWidget {
             if (user != null)
               Text(
                 '${user.nome} • ${isAdmin ? 'Administrador' : 'Mensalista'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white.withValues(alpha: 0.78),
@@ -97,144 +109,209 @@ class HomeScreen extends ConsumerWidget {
               ),
             ],
           ),
-          IconButton(
-            tooltip: 'Meu perfil',
-            onPressed: () => context.push(AppRoutes.profile),
-            icon: user?.fotoUrl != null && user!.fotoUrl!.isNotEmpty
-                ? CircleAvatar(
-                    radius: 15,
-                    backgroundImage: NetworkImage(user.fotoUrl!),
-                  )
-                : const Icon(Icons.account_circle_outlined),
-          ),
-          IconButton(
-            tooltip: 'Estatísticas e rankings',
-            onPressed: () => context.push(AppRoutes.statistics),
-            icon: const Icon(Icons.emoji_events_outlined),
-          ),
-          IconButton(
-            tooltip:
-                showFinalizadas ? 'Ocultar finalizadas' : 'Mostrar finalizadas',
-            onPressed: () {
-              ref.read(showFinalizadasProvider.notifier).state =
-                  !showFinalizadas;
-            },
-            icon: Icon(
-              showFinalizadas ? Icons.history_toggle_off : Icons.history,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Sair',
-            onPressed: () async {
-              try {
-                await ref.read(authControllerProvider.notifier).signOut();
-              } catch (e) {
-                if (context.mounted) showErrorSnackBar(context, e);
-              }
-            },
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: group == null
-          ? ref.watch(userGroupsProvider).when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => Center(
-                  child: Text(translateSupabaseError(error)),
+          if (isCompact)
+            PopupMenuButton<String>(
+              tooltip: 'Mais opções',
+              icon: const Icon(Icons.more_vert),
+              onSelected: (value) {
+                if (value == '__profile__') {
+                  context.push(AppRoutes.profile);
+                } else if (value == '__statistics__') {
+                  context.push(AppRoutes.statistics);
+                } else if (value == '__history__') {
+                  ref.read(showFinalizadasProvider.notifier).state =
+                      !showFinalizadas;
+                } else if (value == '__logout__') {
+                  _signOut(context, ref);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: '__profile__',
+                  child: Text('Meu perfil'),
                 ),
-                data: (_) => const Center(
+                const PopupMenuItem(
+                  value: '__statistics__',
+                  child: Text('Estatísticas e rankings'),
+                ),
+                PopupMenuItem(
+                  value: '__history__',
                   child: Text(
-                    'Você ainda não faz parte de um grupo. Peça a um administrador para adicioná-lo.',
-                    textAlign: TextAlign.center,
+                    showFinalizadas
+                        ? 'Ocultar finalizadas'
+                        : 'Mostrar finalizadas',
                   ),
                 ),
-              )
-          : Column(
-              children: [
-                const _OverduePaymentsBanner(),
-                Expanded(
-                  child: partidasAsync.when(
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.error_outline,
-                                size: 48, color: Colors.red),
-                            const SizedBox(height: 12),
-                            Text(
-                              translateSupabaseError(error),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () =>
-                                  ref.invalidate(partidasStreamProvider),
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Tentar novamente'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    data: (partidas) {
-                      if (partidas.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.sports_soccer_outlined,
-                                  size: 64,
-                                  color: Colors.grey.shade400,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'Nenhuma partida agendada',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  isAdmin
-                                      ? 'Toque no botão + abaixo para criar uma nova partida.'
-                                      : 'Aguarde o administrador publicar a próxima partida.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.grey.shade600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-
-                      return ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                        itemCount: partidas.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final partida = partidas[index];
-                          return _PartidaCard(
-                            partida: partida,
-                            onTap: () =>
-                                context.push(AppRoutes.partidaPath(partida.id)),
-                          );
-                        },
-                      );
-                    },
-                  ),
+                const PopupMenuItem(
+                  value: '__logout__',
+                  child: Text('Sair'),
                 ),
               ],
+            )
+          else ...[
+            IconButton(
+              tooltip: 'Meu perfil',
+              onPressed: () => context.push(AppRoutes.profile),
+              icon: user?.fotoUrl != null && user!.fotoUrl!.isNotEmpty
+                  ? CircleAvatar(
+                      radius: 15,
+                      backgroundImage: NetworkImage(user.fotoUrl!),
+                    )
+                  : const Icon(Icons.account_circle_outlined),
             ),
+            IconButton(
+              tooltip: 'Estatísticas e rankings',
+              onPressed: () => context.push(AppRoutes.statistics),
+              icon: const Icon(Icons.emoji_events_outlined),
+            ),
+            IconButton(
+              tooltip: showFinalizadas
+                  ? 'Ocultar finalizadas'
+                  : 'Mostrar finalizadas',
+              onPressed: () {
+                ref.read(showFinalizadasProvider.notifier).state =
+                    !showFinalizadas;
+              },
+              icon: Icon(
+                showFinalizadas ? Icons.history_toggle_off : Icons.history,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Sair',
+              onPressed: () => _signOut(context, ref),
+              icon: const Icon(Icons.logout),
+            ),
+          ],
+        ],
+      ),
+      body: ResponsiveContent(
+        child: group == null
+            ? ref.watch(userGroupsProvider).when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(
+                    child: Text(translateSupabaseError(error)),
+                  ),
+                  data: (_) => const Center(
+                    child: Text(
+                      'Você ainda não faz parte de um grupo. Peça a um administrador para adicioná-lo.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+            : Column(
+                children: [
+                  const _OverduePaymentsBanner(),
+                  Expanded(
+                    child: partidasAsync.when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) => Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.error_outline,
+                                  size: 48, color: Colors.red),
+                              const SizedBox(height: 12),
+                              Text(
+                                translateSupabaseError(error),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                onPressed: () =>
+                                    ref.invalidate(partidasStreamProvider),
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Tentar novamente'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      data: (partidas) {
+                        if (partidas.isEmpty) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.sports_soccer_outlined,
+                                    size: 64,
+                                    color: Colors.grey.shade400,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Nenhuma partida agendada',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    isAdmin
+                                        ? 'Toque no botão + abaixo para criar uma nova partida.'
+                                        : 'Aguarde o administrador publicar a próxima partida.',
+                                    textAlign: TextAlign.center,
+                                    style:
+                                        TextStyle(color: Colors.grey.shade600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+
+                        return LayoutBuilder(
+                          builder: (context, constraints) {
+                            Widget buildCard(int index) {
+                              final partida = partidas[index];
+                              return _PartidaCard(
+                                partida: partida,
+                                onTap: () => context
+                                    .push(AppRoutes.partidaPath(partida.id)),
+                              );
+                            }
+
+                            if (constraints.maxWidth >= 720) {
+                              return GridView.builder(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                                itemCount: partidas.length,
+                                gridDelegate:
+                                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 560,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  mainAxisExtent: 196,
+                                ),
+                                itemBuilder: (context, index) =>
+                                    buildCard(index),
+                              );
+                            }
+
+                            return ListView.separated(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                              itemCount: partidas.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) => buildCard(index),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+      ),
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
               onPressed: () => showCreatePartidaSheet(context),

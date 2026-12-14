@@ -8,9 +8,19 @@ import '../models/app_user.dart';
 class AuthRepository {
   AuthRepository(this._client);
 
+  static final _inviteCodePattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   final SupabaseClient _client;
 
   Session? get currentSession => _client.auth.currentSession;
+
+  String? get pendingInviteCode {
+    final value =
+        _client.auth.currentUser?.userMetadata?['pending_invite_code'];
+    return value is String && _inviteCodePattern.hasMatch(value) ? value : null;
+  }
 
   Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
 
@@ -59,6 +69,7 @@ class AuthRepository {
     required String password,
     required FootballPosition posicao,
     String? telefone,
+    String? pendingInviteCode,
   }) async {
     final response = await _client.auth.signUp(
       email: email.trim(),
@@ -69,6 +80,9 @@ class AuthRepository {
         'posicao': posicao.value,
         if (telefone != null && telefone.trim().isNotEmpty)
           'telefone': telefone.trim(),
+        if (pendingInviteCode != null &&
+            _inviteCodePattern.hasMatch(pendingInviteCode))
+          'pending_invite_code': pendingInviteCode,
       },
     );
 

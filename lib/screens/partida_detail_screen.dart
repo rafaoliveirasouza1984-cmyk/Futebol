@@ -14,6 +14,7 @@ import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
 import '../services/team_draw_service.dart';
 import '../widgets/match_statistics_dialogs.dart';
+import '../widgets/responsive_content.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/team_draw_dialog.dart';
 
@@ -551,335 +552,339 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-      body: partidaAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  translateSupabaseError(error),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      ref.invalidate(partidaStreamProvider(widget.partidaId)),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Tentar novamente'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        data: (partida) {
-          if (partida == null) {
-            return const Center(
-              child: Text('Partida não encontrada.'),
-            );
-          }
-
-          if (_absenceGroupId != partida.grupoId) {
-            _absenceGroupId = partida.grupoId;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _loadAbsences(partida.grupoId);
-            });
-          }
-          var isAdmin = false;
-          for (final group in groups) {
-            if (group.id == partida.grupoId) {
-              isAdmin = group.isAdmin;
-              break;
-            }
-          }
-          return inscricoesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      translateSupabaseError(error),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => ref.invalidate(
-                        inscricoesStreamProvider(widget.partidaId),
-                      ),
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Tentar novamente'),
-                    ),
-                  ],
-                ),
+      body: ResponsiveContent(
+        child: partidaAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    translateSupabaseError(error),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        ref.invalidate(partidaStreamProvider(widget.partidaId)),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Tentar novamente'),
+                  ),
+                ],
               ),
             ),
-            data: (inscricoes) {
-              final confirmados =
-                  inscricoes.where((i) => i.isConfirmado).toList();
-              final espera = inscricoes.where((i) => i.isEspera).toList();
-              final goalsAsync =
-                  ref.watch(liveGoalEventsStreamProvider(partida.id));
-              Inscricao? inscricaoAtual;
-              for (final inscricao in inscricoes) {
-                if (inscricao.usuarioId == user?.id) {
-                  inscricaoAtual = inscricao;
-                  break;
-                }
-              }
-              MatchAbsence? ausenciaAtual;
-              for (final ausencia in _absences) {
-                if (ausencia.usuarioId == user?.id) {
-                  ausenciaAtual = ausencia;
-                  break;
-                }
-              }
-
-              return Column(
-                children: [
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        _PartidaHeaderCard(
-                          partida: partida,
-                          confirmadosCount: confirmados.length,
-                          esperaCount: espera.length,
-                          isAdmin: isAdmin,
-                          isMutating: _isMutating,
-                          onToggleStatus: () => _toggleStatus(partida),
-                          onFinalize: () => _finalizarPartida(partida),
-                        ),
-                        if (_absenceError != null)
-                          Card(
-                            child: ListTile(
-                              leading: const Icon(Icons.error_outline),
-                              title: Text(
-                                translateSupabaseError(_absenceError!),
-                              ),
-                              trailing: IconButton(
-                                tooltip: 'Tentar novamente',
-                                onPressed: _isLoadingAbsences
-                                    ? null
-                                    : () => _loadAbsences(partida.grupoId),
-                                icon: const Icon(Icons.refresh),
-                              ),
-                            ),
-                          ),
-                        if (_isLoadingAbsences &&
-                            inscricaoAtual?.isRecusado == true)
-                          const LinearProgressIndicator(),
-                        if (_absences.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Card(
-                            child: Column(
-                              children: [
-                                for (var index = 0;
-                                    index < _absences.length;
-                                    index++) ...[
-                                  if (index > 0) const Divider(height: 1),
-                                  ListTile(
-                                    leading: const Icon(
-                                      Icons.event_busy_outlined,
-                                    ),
-                                    title: Text(
-                                      isAdmin
-                                          ? _absences[index].nome
-                                          : 'Sua ausência está registrada',
-                                    ),
-                                    subtitle: Text(
-                                      _absences[index].motivoLabel,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-                        _SectionHeader(
-                          title: 'Confirmados',
-                          countLabel:
-                              '${confirmados.length} / ${partida.limiteVagas}',
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        if (isAdmin && confirmados.length >= 2) ...[
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: _isMutating || confirmados.length < 2
-                                  ? null
-                                  : () => _sortearTimes(
-                                      partida.grupoId, confirmados),
-                              icon: const Icon(Icons.shuffle),
-                              label: const Text('Sortear times'),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        if (confirmados.isEmpty)
-                          const _EmptyListCard(
-                            message: 'Nenhum jogador confirmado ainda.',
-                          )
-                        else
-                          Card(
-                            child: Column(
-                              children: [
-                                for (var i = 0;
-                                    i < confirmados.length;
-                                    i++) ...[
-                                  if (i > 0) const Divider(height: 1),
-                                  _ParticipanteTile(
-                                    numero: i + 1,
-                                    inscricao: confirmados[i],
-                                    isCurrentUser:
-                                        confirmados[i].usuarioId == user?.id,
-                                    isAdmin: isAdmin,
-                                    isEspera: false,
-                                    onDelete: _isMutating
-                                        ? null
-                                        : () => _confirmarRemocaoAdmin(
-                                              partida.grupoId,
-                                              confirmados[i],
-                                            ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        if (goalsAsync.hasValue &&
-                                goalsAsync.value!.isNotEmpty ||
-                            (isAdmin && !partida.isFinalizada)) ...[
-                          const SizedBox(height: 12),
-                          _LiveGoalsCard(
-                            events: goalsAsync.valueOrNull ?? const [],
-                            players: confirmados,
-                            isAdmin: isAdmin && !partida.isFinalizada,
-                            isLoading: _isMutating,
-                            onAdd: () =>
-                                _addLiveGoal(partida.grupoId, confirmados),
-                            onRemove: (event) =>
-                                _removeLiveGoal(partida.grupoId, event),
-                            streamError:
-                                goalsAsync.hasError ? goalsAsync.error : null,
-                          ),
-                        ],
-                        if (isAdmin && partida.isFinalizada) ...[
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: _isMutating
-                                  ? null
-                                  : () => _registrarEstatisticas(
-                                        partida,
-                                        confirmados,
-                                      ),
-                              icon: const Icon(Icons.edit_note),
-                              label: const Text('Registrar estatísticas'),
-                            ),
-                          ),
-                        ],
-                        if (partida.isFinalizada &&
-                            inscricaoAtual?.isConfirmado == true) ...[
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: _isMutating || user == null
-                                  ? null
-                                  : () => _avaliarJogadores(
-                                        partida,
-                                        user.id,
-                                      ),
-                              icon: const Icon(Icons.star_outline),
-                              label: const Text('Avaliar jogadores'),
-                            ),
-                          ),
-                        ],
-                        if (partida.isFinalizada) ...[
-                          const SizedBox(height: 12),
-                          _MatchAwardsCard(
-                            groupId: partida.grupoId,
-                            partidaId: partida.id,
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-                        _SectionHeader(
-                          title: 'Fila de Espera',
-                          countLabel: '${espera.length}',
-                          color: const Color(0xFFB25E09),
-                        ),
-                        const SizedBox(height: 8),
-                        if (espera.isEmpty)
-                          const _EmptyListCard(
-                            message: 'Fila de espera vazia.',
-                          )
-                        else
-                          Card(
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < espera.length; i++) ...[
-                                  if (i > 0) const Divider(height: 1),
-                                  _ParticipanteTile(
-                                    numero: i + 1,
-                                    inscricao: espera[i],
-                                    isCurrentUser:
-                                        espera[i].usuarioId == user?.id,
-                                    isAdmin: isAdmin,
-                                    isEspera: true,
-                                    onDelete: _isMutating
-                                        ? null
-                                        : () => _confirmarRemocaoAdmin(
-                                              partida.grupoId,
-                                              espera[i],
-                                            ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
-                  ),
-                  if (!partida.isFinalizada &&
-                      (partida.isAberta ||
-                          ausenciaAtual != null ||
-                          inscricaoAtual?.isConfirmado == true ||
-                          inscricaoAtual?.isEspera == true))
-                    _MensalistaActionsBar(
-                      isMutating: _isMutating,
-                      showEuVou: partida.isAberta &&
-                          (inscricaoAtual == null ||
-                              (inscricaoAtual.isRecusado &&
-                                  ausenciaAtual == null)),
-                      showAbsence: !partida.dataHora.isBefore(DateTime.now()) &&
-                          inscricaoAtual != null &&
-                          (inscricaoAtual.isConfirmado ||
-                              inscricaoAtual.isEspera ||
-                              ausenciaAtual != null),
-                      showResume: ausenciaAtual != null,
-                      showConvidado: partida.isAberta && ausenciaAtual == null,
-                      onEuVou: () => _inscreverMensalista(partida.grupoId),
-                      onAbsence: () => _informarAusencia(
-                        groupId: partida.grupoId,
-                        currentAbsence: ausenciaAtual,
-                      ),
-                      onResume: () => _retomarInscricao(partida.grupoId),
-                      onAdicionarConvidado: () =>
-                          _openAdicionarConvidadoSheet(partida.grupoId),
-                    ),
-                ],
+          ),
+          data: (partida) {
+            if (partida == null) {
+              return const Center(
+                child: Text('Partida não encontrada.'),
               );
-            },
-          );
-        },
+            }
+
+            if (_absenceGroupId != partida.grupoId) {
+              _absenceGroupId = partida.grupoId;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _loadAbsences(partida.grupoId);
+              });
+            }
+            var isAdmin = false;
+            for (final group in groups) {
+              if (group.id == partida.grupoId) {
+                isAdmin = group.isAdmin;
+                break;
+              }
+            }
+            return inscricoesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        translateSupabaseError(error),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () => ref.invalidate(
+                          inscricoesStreamProvider(widget.partidaId),
+                        ),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Tentar novamente'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (inscricoes) {
+                final confirmados =
+                    inscricoes.where((i) => i.isConfirmado).toList();
+                final espera = inscricoes.where((i) => i.isEspera).toList();
+                final goalsAsync =
+                    ref.watch(liveGoalEventsStreamProvider(partida.id));
+                Inscricao? inscricaoAtual;
+                for (final inscricao in inscricoes) {
+                  if (inscricao.usuarioId == user?.id) {
+                    inscricaoAtual = inscricao;
+                    break;
+                  }
+                }
+                MatchAbsence? ausenciaAtual;
+                for (final ausencia in _absences) {
+                  if (ausencia.usuarioId == user?.id) {
+                    ausenciaAtual = ausencia;
+                    break;
+                  }
+                }
+
+                return Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          _PartidaHeaderCard(
+                            partida: partida,
+                            confirmadosCount: confirmados.length,
+                            esperaCount: espera.length,
+                            isAdmin: isAdmin,
+                            isMutating: _isMutating,
+                            onToggleStatus: () => _toggleStatus(partida),
+                            onFinalize: () => _finalizarPartida(partida),
+                          ),
+                          if (_absenceError != null)
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.error_outline),
+                                title: Text(
+                                  translateSupabaseError(_absenceError!),
+                                ),
+                                trailing: IconButton(
+                                  tooltip: 'Tentar novamente',
+                                  onPressed: _isLoadingAbsences
+                                      ? null
+                                      : () => _loadAbsences(partida.grupoId),
+                                  icon: const Icon(Icons.refresh),
+                                ),
+                              ),
+                            ),
+                          if (_isLoadingAbsences &&
+                              inscricaoAtual?.isRecusado == true)
+                            const LinearProgressIndicator(),
+                          if (_absences.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Card(
+                              child: Column(
+                                children: [
+                                  for (var index = 0;
+                                      index < _absences.length;
+                                      index++) ...[
+                                    if (index > 0) const Divider(height: 1),
+                                    ListTile(
+                                      leading: const Icon(
+                                        Icons.event_busy_outlined,
+                                      ),
+                                      title: Text(
+                                        isAdmin
+                                            ? _absences[index].nome
+                                            : 'Sua ausência está registrada',
+                                      ),
+                                      subtitle: Text(
+                                        _absences[index].motivoLabel,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          _SectionHeader(
+                            title: 'Confirmados',
+                            countLabel:
+                                '${confirmados.length} / ${partida.limiteVagas}',
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          if (isAdmin && confirmados.length >= 2) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _isMutating || confirmados.length < 2
+                                    ? null
+                                    : () => _sortearTimes(
+                                        partida.grupoId, confirmados),
+                                icon: const Icon(Icons.shuffle),
+                                label: const Text('Sortear times'),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          if (confirmados.isEmpty)
+                            const _EmptyListCard(
+                              message: 'Nenhum jogador confirmado ainda.',
+                            )
+                          else
+                            Card(
+                              child: Column(
+                                children: [
+                                  for (var i = 0;
+                                      i < confirmados.length;
+                                      i++) ...[
+                                    if (i > 0) const Divider(height: 1),
+                                    _ParticipanteTile(
+                                      numero: i + 1,
+                                      inscricao: confirmados[i],
+                                      isCurrentUser:
+                                          confirmados[i].usuarioId == user?.id,
+                                      isAdmin: isAdmin,
+                                      isEspera: false,
+                                      onDelete: _isMutating
+                                          ? null
+                                          : () => _confirmarRemocaoAdmin(
+                                                partida.grupoId,
+                                                confirmados[i],
+                                              ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          if (goalsAsync.hasValue &&
+                                  goalsAsync.value!.isNotEmpty ||
+                              (isAdmin && !partida.isFinalizada)) ...[
+                            const SizedBox(height: 12),
+                            _LiveGoalsCard(
+                              events: goalsAsync.valueOrNull ?? const [],
+                              players: confirmados,
+                              isAdmin: isAdmin && !partida.isFinalizada,
+                              isLoading: _isMutating,
+                              onAdd: () =>
+                                  _addLiveGoal(partida.grupoId, confirmados),
+                              onRemove: (event) =>
+                                  _removeLiveGoal(partida.grupoId, event),
+                              streamError:
+                                  goalsAsync.hasError ? goalsAsync.error : null,
+                            ),
+                          ],
+                          if (isAdmin && partida.isFinalizada) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: _isMutating
+                                    ? null
+                                    : () => _registrarEstatisticas(
+                                          partida,
+                                          confirmados,
+                                        ),
+                                icon: const Icon(Icons.edit_note),
+                                label: const Text('Registrar estatísticas'),
+                              ),
+                            ),
+                          ],
+                          if (partida.isFinalizada &&
+                              inscricaoAtual?.isConfirmado == true) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _isMutating || user == null
+                                    ? null
+                                    : () => _avaliarJogadores(
+                                          partida,
+                                          user.id,
+                                        ),
+                                icon: const Icon(Icons.star_outline),
+                                label: const Text('Avaliar jogadores'),
+                              ),
+                            ),
+                          ],
+                          if (partida.isFinalizada) ...[
+                            const SizedBox(height: 12),
+                            _MatchAwardsCard(
+                              groupId: partida.grupoId,
+                              partidaId: partida.id,
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          _SectionHeader(
+                            title: 'Fila de Espera',
+                            countLabel: '${espera.length}',
+                            color: const Color(0xFFB25E09),
+                          ),
+                          const SizedBox(height: 8),
+                          if (espera.isEmpty)
+                            const _EmptyListCard(
+                              message: 'Fila de espera vazia.',
+                            )
+                          else
+                            Card(
+                              child: Column(
+                                children: [
+                                  for (var i = 0; i < espera.length; i++) ...[
+                                    if (i > 0) const Divider(height: 1),
+                                    _ParticipanteTile(
+                                      numero: i + 1,
+                                      inscricao: espera[i],
+                                      isCurrentUser:
+                                          espera[i].usuarioId == user?.id,
+                                      isAdmin: isAdmin,
+                                      isEspera: true,
+                                      onDelete: _isMutating
+                                          ? null
+                                          : () => _confirmarRemocaoAdmin(
+                                                partida.grupoId,
+                                                espera[i],
+                                              ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    ),
+                    if (!partida.isFinalizada &&
+                        (partida.isAberta ||
+                            ausenciaAtual != null ||
+                            inscricaoAtual?.isConfirmado == true ||
+                            inscricaoAtual?.isEspera == true))
+                      _MensalistaActionsBar(
+                        isMutating: _isMutating,
+                        showEuVou: partida.isAberta &&
+                            (inscricaoAtual == null ||
+                                (inscricaoAtual.isRecusado &&
+                                    ausenciaAtual == null)),
+                        showAbsence:
+                            !partida.dataHora.isBefore(DateTime.now()) &&
+                                inscricaoAtual != null &&
+                                (inscricaoAtual.isConfirmado ||
+                                    inscricaoAtual.isEspera ||
+                                    ausenciaAtual != null),
+                        showResume: ausenciaAtual != null,
+                        showConvidado:
+                            partida.isAberta && ausenciaAtual == null,
+                        onEuVou: () => _inscreverMensalista(partida.grupoId),
+                        onAbsence: () => _informarAusencia(
+                          groupId: partida.grupoId,
+                          currentAbsence: ausenciaAtual,
+                        ),
+                        onResume: () => _retomarInscricao(partida.grupoId),
+                        onAdicionarConvidado: () =>
+                            _openAdicionarConvidadoSheet(partida.grupoId),
+                      ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

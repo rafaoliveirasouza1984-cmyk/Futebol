@@ -7,6 +7,7 @@ import '../core/utils/currency_parser.dart';
 import '../core/utils/formatters.dart';
 import '../models/group_payment.dart';
 import '../providers/groups_provider.dart';
+import '../widgets/responsive_content.dart';
 
 class PaymentsScreen extends ConsumerStatefulWidget {
   const PaymentsScreen({super.key});
@@ -172,105 +173,109 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Financeiro')),
-      body: group == null
-          ? const Center(child: Text('Selecione um grupo para continuar.'))
-          : !group.isAdmin
-              ? const Center(
-                  child: Text(
-                      'Somente administradores podem gerenciar pagamentos.'),
-                )
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Mês anterior',
-                            onPressed: () => _changeMonth(-1),
-                            icon: const Icon(Icons.chevron_left),
-                          ),
-                          Expanded(
-                            child: Text(
-                              DateFormat.yMMMM('pt_BR').format(_competence),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.titleMedium,
+      body: ResponsiveContent(
+        child: group == null
+            ? const Center(child: Text('Selecione um grupo para continuar.'))
+            : !group.isAdmin
+                ? const Center(
+                    child: Text(
+                        'Somente administradores podem gerenciar pagamentos.'),
+                  )
+                : Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Mês anterior',
+                              onPressed: () => _changeMonth(-1),
+                              icon: const Icon(Icons.chevron_left),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Próximo mês',
-                            onPressed:
-                                _isCurrentMonth ? null : () => _changeMonth(1),
-                            icon: const Icon(Icons.chevron_right),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'Vencimento todo dia 10. Defina o valor de cada '
-                        'mensalista e registre os pagamentos recebidos.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: ref
-                          .watch(groupPaymentsMembersProvider(_query(group.id)))
-                          .when(
-                            loading: () => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                            error: (error, _) => Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(translateSupabaseError(error)),
+                            Expanded(
+                              child: Text(
+                                DateFormat.yMMMM('pt_BR').format(_competence),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
-                            data: (members) => members.isEmpty
-                                ? const Center(
-                                    child: Text(
-                                      'Não há mensalistas neste grupo.',
+                            IconButton(
+                              tooltip: 'Próximo mês',
+                              onPressed: _isCurrentMonth
+                                  ? null
+                                  : () => _changeMonth(1),
+                              icon: const Icon(Icons.chevron_right),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          'Vencimento todo dia 10. Defina o valor de cada '
+                          'mensalista e registre os pagamentos recebidos.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: ref
+                            .watch(
+                                groupPaymentsMembersProvider(_query(group.id)))
+                            .when(
+                              loading: () => const Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                              error: (error, _) => Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(translateSupabaseError(error)),
+                                ),
+                              ),
+                              data: (members) => members.isEmpty
+                                  ? const Center(
+                                      child: Text(
+                                        'Não há mensalistas neste grupo.',
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      padding: const EdgeInsets.all(12),
+                                      itemCount: members.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(height: 8),
+                                      itemBuilder: (context, index) {
+                                        final member = members[index];
+                                        return _PaymentMemberCard(
+                                          member: member,
+                                          competence: _competence,
+                                          busy: _busyUsers
+                                              .contains(member.userId),
+                                          onSetFee: () => _setFee(
+                                            context,
+                                            member,
+                                            group.id,
+                                          ),
+                                          onRegisterPayment:
+                                              member.monthlyFee == null ||
+                                                      member.monthlyFee! <= 0 ||
+                                                      member.hasPaid ||
+                                                      _busyUsers.contains(
+                                                        member.userId,
+                                                      )
+                                                  ? null
+                                                  : () => _registerPayment(
+                                                        context,
+                                                        member,
+                                                        group.id,
+                                                      ),
+                                        );
+                                      },
                                     ),
-                                  )
-                                : ListView.separated(
-                                    padding: const EdgeInsets.all(12),
-                                    itemCount: members.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(height: 8),
-                                    itemBuilder: (context, index) {
-                                      final member = members[index];
-                                      return _PaymentMemberCard(
-                                        member: member,
-                                        competence: _competence,
-                                        busy:
-                                            _busyUsers.contains(member.userId),
-                                        onSetFee: () => _setFee(
-                                          context,
-                                          member,
-                                          group.id,
-                                        ),
-                                        onRegisterPayment:
-                                            member.monthlyFee == null ||
-                                                    member.monthlyFee! <= 0 ||
-                                                    member.hasPaid ||
-                                                    _busyUsers.contains(
-                                                      member.userId,
-                                                    )
-                                                ? null
-                                                : () => _registerPayment(
-                                                      context,
-                                                      member,
-                                                      group.id,
-                                                    ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                    ),
-                  ],
-                ),
+                            ),
+                      ),
+                    ],
+                  ),
+      ),
     );
   }
 

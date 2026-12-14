@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../services/team_draw_service.dart';
@@ -55,12 +57,13 @@ class _TeamDrawSetupDialogState extends State<_TeamDrawSetupDialog> {
   Widget build(BuildContext context) {
     final tooFewPlayers = widget.players.length < _teamCount;
     final missingRatings = _ratings.length < widget.players.length;
+    final screenSize = MediaQuery.sizeOf(context);
 
     return AlertDialog(
       title: const Text('Sortear times'),
       content: SizedBox(
-        width: 440,
-        height: 440,
+        width: math.min(440.0, math.max(0.0, screenSize.width - 48)),
+        height: math.min(440.0, math.max(0.0, screenSize.height - 200)),
         child: Column(
           children: [
             DropdownButtonFormField<int>(
@@ -163,11 +166,12 @@ class _DrawnTeamsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
     return AlertDialog(
       title: const Text('Times sorteados'),
       content: SizedBox(
-        width: 440,
-        height: 440,
+        width: math.min(440.0, math.max(0.0, screenSize.width - 48)),
+        height: math.min(440.0, math.max(0.0, screenSize.height - 200)),
         child: Column(
           children: [
             Text(

@@ -20,28 +20,35 @@ class AppAuthState {
     required this.status,
     this.user,
     this.errorMessage,
+    this.pendingInviteCode,
   });
 
   const AppAuthState.initializing()
       : status = AuthStatus.initializing,
         user = null,
-        errorMessage = null;
+        errorMessage = null,
+        pendingInviteCode = null;
 
   const AppAuthState.unauthenticated([this.errorMessage])
       : status = AuthStatus.unauthenticated,
-        user = null;
+        user = null,
+        pendingInviteCode = null;
 
   const AppAuthState.blocked(this.user)
       : status = AuthStatus.blocked,
-        errorMessage = null;
+        errorMessage = null,
+        pendingInviteCode = null;
 
-  const AppAuthState.authenticated(this.user)
-      : status = AuthStatus.authenticated,
+  const AppAuthState.authenticated(
+    this.user, {
+    this.pendingInviteCode,
+  })  : status = AuthStatus.authenticated,
         errorMessage = null;
 
   final AuthStatus status;
   final AppUser? user;
   final String? errorMessage;
+  final String? pendingInviteCode;
 
   bool get isAdmin => user?.isAdmin ?? false;
 }
@@ -100,7 +107,10 @@ class AuthController extends Notifier<AppAuthState> {
         return;
       }
 
-      state = AppAuthState.authenticated(profile);
+      state = AppAuthState.authenticated(
+        profile,
+        pendingInviteCode: repo.pendingInviteCode,
+      );
     } catch (e) {
       state = AppAuthState.unauthenticated(e.toString());
     }
@@ -118,7 +128,10 @@ class AuthController extends Notifier<AppAuthState> {
       return;
     }
 
-    state = AppAuthState.authenticated(profile);
+    state = AppAuthState.authenticated(
+      profile,
+      pendingInviteCode: repo.pendingInviteCode,
+    );
   }
 
   /// Returns `true` if immediately signed in, or `false` if email confirmation is required.
@@ -128,6 +141,7 @@ class AuthController extends Notifier<AppAuthState> {
     required String password,
     required FootballPosition posicao,
     String? telefone,
+    String? pendingInviteCode,
   }) async {
     final repo = ref.read(authRepositoryProvider);
     final profile = await repo.signUp(
@@ -136,6 +150,7 @@ class AuthController extends Notifier<AppAuthState> {
       password: password,
       posicao: posicao,
       telefone: telefone,
+      pendingInviteCode: pendingInviteCode,
     );
 
     if (profile == null) {
@@ -145,7 +160,10 @@ class AuthController extends Notifier<AppAuthState> {
     if (!profile.ativo) {
       state = AppAuthState.blocked(profile);
     } else {
-      state = AppAuthState.authenticated(profile);
+      state = AppAuthState.authenticated(
+        profile,
+        pendingInviteCode: pendingInviteCode,
+      );
     }
     return true;
   }
@@ -165,8 +183,17 @@ class AuthController extends Notifier<AppAuthState> {
     );
 
     state = profile.ativo
-        ? AppAuthState.authenticated(profile)
+        ? AppAuthState.authenticated(
+            profile,
+            pendingInviteCode: repo.pendingInviteCode,
+          )
         : AppAuthState.blocked(profile);
+  }
+
+  void clearPendingInviteCode() {
+    final user = state.user;
+    if (state.status != AuthStatus.authenticated || user == null) return;
+    state = AppAuthState.authenticated(user);
   }
 
   Future<void> signOut() async {

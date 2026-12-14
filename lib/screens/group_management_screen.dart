@@ -8,6 +8,7 @@ import '../core/errors/error_translator.dart';
 import '../models/football_group.dart';
 import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
+import '../widgets/responsive_content.dart';
 
 class GroupManagementScreen extends ConsumerWidget {
   const GroupManagementScreen({super.key});
@@ -312,99 +313,116 @@ class GroupManagementScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Gerenciar grupos')),
-      body: groupsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Text(translateSupabaseError(error)),
-        ),
-        data: (groups) {
-          if (groups.isEmpty) {
-            return const Center(
-              child: Text('Você ainda não faz parte de um grupo.'),
+      body: ResponsiveContent(
+        child: groupsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Text(translateSupabaseError(error)),
+          ),
+          data: (groups) {
+            if (groups.isEmpty) {
+              return const Center(
+                child: Text('Você ainda não faz parte de um grupo.'),
+              );
+            }
+            final group = groups.firstWhere(
+              (item) => item.id == activeGroup?.id,
+              orElse: () => groups.first,
             );
-          }
-          final group = groups.firstWhere(
-            (item) => item.id == activeGroup?.id,
-            orElse: () => groups.first,
-          );
-          final membersAsync = ref.watch(groupMembersProvider(group.id));
+            final membersAsync = ref.watch(groupMembersProvider(group.id));
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: DropdownButtonFormField<String>(
-                  initialValue: group.id,
-                  decoration: const InputDecoration(labelText: 'Grupo ativo'),
-                  items: [
-                    for (final item in groups)
-                      DropdownMenuItem(
-                        value: item.id,
-                        child: Text(item.name),
-                      ),
-                  ],
-                  onChanged: (id) {
-                    if (id == null) return;
-                    ref.read(selectedGroupIdProvider.notifier).state = id;
-                    ref.invalidate(partidasStreamProvider);
-                  },
-                ),
-              ),
-              if (group.isAdmin)
+            return Column(
+              children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _createGroup(context, ref),
-                              icon:
-                                  const Icon(Icons.create_new_folder_outlined),
-                              label: const Text('Criar grupo'),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () => _addMember(context, ref, group),
-                              icon: const Icon(Icons.person_add_alt_1),
-                              label: const Text('Adicionar mensalista'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => _createInvite(context, ref, group),
-                        icon: const Icon(Icons.link),
-                        label: const Text('Gerar convite de uso único'),
-                      ),
+                  padding: const EdgeInsets.all(16),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: group.id,
+                    decoration: const InputDecoration(labelText: 'Grupo ativo'),
+                    items: [
+                      for (final item in groups)
+                        DropdownMenuItem(
+                          value: item.id,
+                          child: Text(item.name),
+                        ),
                     ],
+                    onChanged: (id) {
+                      if (id == null) return;
+                      ref.read(selectedGroupIdProvider.notifier).state = id;
+                      ref.invalidate(partidasStreamProvider);
+                    },
                   ),
                 ),
-              Expanded(
-                child: membersAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => Center(
-                    child: Text(translateSupabaseError(error)),
+                if (group.isAdmin)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final actions = [
+                              OutlinedButton.icon(
+                                onPressed: () => _createGroup(context, ref),
+                                icon: const Icon(
+                                    Icons.create_new_folder_outlined),
+                                label: const Text('Criar grupo'),
+                              ),
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    _addMember(context, ref, group),
+                                icon: const Icon(Icons.person_add_alt_1),
+                                label: const Text('Adicionar mensalista'),
+                              ),
+                            ];
+                            if (constraints.maxWidth < 520) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  actions[0],
+                                  const SizedBox(height: 8),
+                                  actions[1],
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: actions[0]),
+                                const SizedBox(width: 8),
+                                Expanded(child: actions[1]),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => _createInvite(context, ref, group),
+                          icon: const Icon(Icons.link),
+                          label: const Text('Gerar convite de uso único'),
+                        ),
+                      ],
+                    ),
                   ),
-                  data: (members) => ListView.separated(
-                    itemCount: members.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, index) => _MemberTile(
-                      group: group,
-                      member: members[index],
+                Expanded(
+                  child: membersAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, _) => Center(
+                      child: Text(translateSupabaseError(error)),
+                    ),
+                    data: (members) => ListView.separated(
+                      itemCount: members.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) => _MemberTile(
+                        group: group,
+                        member: members[index],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

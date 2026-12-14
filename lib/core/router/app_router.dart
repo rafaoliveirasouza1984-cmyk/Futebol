@@ -26,7 +26,31 @@ abstract final class AppRoutes {
   static const String joinGroupWithToken = '/join-group/:token';
   static const String partida = '/partida/:id';
 
+  static final _inviteCodePattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   static String partidaPath(String id) => '/partida/$id';
+
+  static String? inviteCodeFromPath(String? path) {
+    if (path == null) return null;
+    final uri = Uri.tryParse(path);
+    if (uri == null ||
+        uri.hasScheme ||
+        uri.hasAuthority ||
+        uri.pathSegments.length != 2 ||
+        uri.pathSegments.first != joinGroup.substring(1)) {
+      return null;
+    }
+
+    final code = uri.pathSegments.last;
+    return _inviteCodePattern.hasMatch(code) ? code : null;
+  }
+
+  static String? joinGroupPath(String? code) {
+    if (code == null || !_inviteCodePattern.hasMatch(code)) return null;
+    return '$joinGroup/$code';
+  }
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -56,6 +80,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         case AuthStatus.blocked:
           return location == AppRoutes.blocked ? null : AppRoutes.blocked;
         case AuthStatus.authenticated:
+          final pendingInvitePath =
+              AppRoutes.joinGroupPath(authState.pendingInviteCode);
+          if (pendingInvitePath != null &&
+              !path.startsWith('${AppRoutes.joinGroup}/')) {
+            return pendingInvitePath;
+          }
           if (location == AppRoutes.splash ||
               location == AppRoutes.login ||
               location == AppRoutes.blocked) {
@@ -78,7 +108,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) => const AuthScreen(),
+        builder: (context, state) => AuthScreen(
+          pendingInviteCode: AppRoutes.inviteCodeFromPath(
+            state.uri.queryParameters['redirect'],
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.blocked,

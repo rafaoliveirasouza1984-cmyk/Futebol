@@ -8,7 +8,9 @@ import '../models/app_user.dart';
 import '../providers/auth_provider.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.pendingInviteCode});
+
+  final String? pendingInviteCode;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -51,6 +53,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           password: _passwordController.text,
           telefone: _telefoneController.text,
           posicao: _selectedPosition!,
+          pendingInviteCode: widget.pendingInviteCode,
         );
 
         if (!mounted) return;
@@ -61,7 +64,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           );
           setState(() => _isSignUp = false);
         } else {
-          context.go(AppRoutes.profile);
+          context.go(AppRoutes.joinGroupPath(widget.pendingInviteCode) ??
+              AppRoutes.profile);
         }
       } else {
         await controller.signIn(

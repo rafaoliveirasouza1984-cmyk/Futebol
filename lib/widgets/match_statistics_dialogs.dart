@@ -225,6 +225,7 @@ class _MatchStatisticsDialogState extends State<_MatchStatisticsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final width = math.max(0.0, MediaQuery.sizeOf(context).width - 48);
     final height = math.min(
       MediaQuery.sizeOf(context).height * 0.72,
       620.0,
@@ -232,7 +233,7 @@ class _MatchStatisticsDialogState extends State<_MatchStatisticsDialog> {
     return AlertDialog(
       title: const Text('Estatísticas da partida'),
       content: SizedBox(
-        width: 520,
+        width: math.min(520.0, width),
         height: height,
         child: Form(
           key: _formKey,
@@ -413,11 +414,12 @@ class _PlayerRatingsDialogState extends State<_PlayerRatingsDialog> {
               widget.defenderInscriptionIds.contains(player.inscricaoId),
         )
         .toList();
+    final width = math.max(0.0, MediaQuery.sizeOf(context).width - 48);
 
     return AlertDialog(
       title: const Text('Avaliar jogadores'),
       content: SizedBox(
-        width: 420,
+        width: math.min(420.0, width),
         child: ListView(
           shrinkWrap: true,
           children: [

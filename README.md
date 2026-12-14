@@ -1,6 +1,6 @@
 # Racha Manager (Flutter + Supabase)
 
-Aplicativo mobile em Flutter (Android e iOS) para gestão de partidas de futebol/racha integrado ao Supabase (`supabase_flutter`), utilizando **Riverpod** para estado e **GoRouter** para navegação.
+Aplicativo mobile em Flutter (Android e iOS), responsivo em celulares e tablets, para gestão de partidas de futebol/racha integrado ao Supabase (`supabase_flutter`), utilizando **Riverpod** para estado e **GoRouter** para navegação.
 
 ## Funcionalidades Implementadas
 
@@ -16,6 +16,7 @@ Aplicativo mobile em Flutter (Android e iOS) para gestão de partidas de futebol
   - Stream em tempo real da tabela `partidas` ordenada por `data_hora`.
   - Exibição de local, data/hora, valor avulso, vagas e badge de status.
   - Botão flutuante `+` visível apenas para usuários com `role == 'admin'` para criar novas partidas.
+  - Layout adaptável para celulares e tablets.
 - **Tela da Partida em Tempo Real (`PartidaDetailScreen`)**:
   - Stream Realtime na tabela `inscricoes` filtrada por `partida_id` e ordenada por `created_at ASC`.
   - Cabeçalho dinâmico (`X / Y Confirmados`), local, horário, valor e status.

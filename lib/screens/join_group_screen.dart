@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/errors/error_translator.dart';
 import '../core/router/app_router.dart';
+import '../providers/auth_provider.dart';
 import '../providers/groups_provider.dart';
 import '../providers/partidas_provider.dart';
 
@@ -19,6 +20,7 @@ class JoinGroupScreen extends ConsumerStatefulWidget {
 class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
   late final TextEditingController _codeController;
   var _joining = false;
+  var _autoJoinScheduled = false;
   String? _errorMessage;
 
   static final _uuidPattern = RegExp(
@@ -51,6 +53,7 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
     try {
       final groupId =
           await ref.read(groupsRepositoryProvider).joinWithInvite(code);
+      ref.read(authControllerProvider.notifier).clearPendingInviteCode();
       ref.read(selectedGroupIdProvider.notifier).state = groupId;
       ref.invalidate(userGroupsProvider);
       ref.invalidate(partidasStreamProvider);
@@ -71,6 +74,16 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authControllerProvider);
+    if (widget.initialCode != null &&
+        authState.status == AuthStatus.authenticated &&
+        !_autoJoinScheduled) {
+      _autoJoinScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _joinGroup();
+      });
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Entrar em um grupo')),
       body: Center(
