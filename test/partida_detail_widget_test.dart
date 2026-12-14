@@ -93,7 +93,7 @@ void main() {
   final samplePartidaAberta = Partida(
     id: 'partida-1',
     grupoId: 'group-1',
-    dataHora: DateTime(2026, 12, 12, 20, 0),
+    dataHora: DateTime.now().add(const Duration(days: 7)),
     local: 'Arena Society',
     valorAvulso: 25.0,
     limiteVagas: 14,
@@ -104,7 +104,7 @@ void main() {
   final samplePartidaFechada = Partida(
     id: 'partida-1',
     grupoId: 'group-1',
-    dataHora: DateTime(2026, 12, 12, 20, 0),
+    dataHora: DateTime.now().add(const Duration(days: 7)),
     local: 'Arena Society',
     valorAvulso: 25.0,
     limiteVagas: 14,
