@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,12 +58,32 @@ class GroupManagementScreen extends ConsumerWidget {
     WidgetRef ref,
     FootballGroup group,
   ) async {
-    final controller = TextEditingController();
+    var queryText = '';
     List<MonthlyMemberSearchResult> results = [];
     Object? searchError;
     var searching = false;
+    var dialogIsOpen = true;
+    var searchGeneration = 0;
+    Timer? searchDebounce;
 
-    Future<void> search(String query, StateSetter setDialogState) async {
+    Future<void> search(
+      String query,
+      StateSetter setDialogState, {
+      int? requestGeneration,
+    }) async {
+      final normalizedQuery = query.trim();
+      final generation = requestGeneration ?? ++searchGeneration;
+      if (!dialogIsOpen || generation != searchGeneration) return;
+      searchDebounce?.cancel();
+      if (normalizedQuery.length < 2) {
+        setDialogState(() {
+          results = [];
+          searchError = null;
+          searching = false;
+        });
+        return;
+      }
+
       setDialogState(() {
         searching = true;
         searchError = null;
@@ -70,18 +92,47 @@ class GroupManagementScreen extends ConsumerWidget {
         final found =
             await ref.read(groupsRepositoryProvider).searchMonthlyMembers(
                   groupId: group.id,
-                  query: query,
+                  query: normalizedQuery,
                 );
+        if (!dialogIsOpen || generation != searchGeneration) return;
         setDialogState(() {
           results = found;
           searching = false;
         });
       } catch (error) {
+        if (!dialogIsOpen || generation != searchGeneration) return;
         setDialogState(() {
           searchError = error;
           searching = false;
         });
       }
+    }
+
+    void scheduleSearch(String query, StateSetter setDialogState) {
+      searchDebounce?.cancel();
+      final generation = ++searchGeneration;
+      if (query.trim().length < 2) {
+        setDialogState(() {
+          results = [];
+          searchError = null;
+          searching = false;
+        });
+        return;
+      }
+
+      setDialogState(() {
+        results = [];
+        searchError = null;
+        searching = true;
+      });
+      searchDebounce = Timer(
+        const Duration(milliseconds: 350),
+        () => search(
+          query,
+          setDialogState,
+          requestGeneration: generation,
+        ),
+      );
     }
 
     final selected = await showDialog<MonthlyMemberSearchResult>(
@@ -95,16 +146,22 @@ class GroupManagementScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: controller,
                   autofocus: true,
                   textInputAction: TextInputAction.search,
-                  onSubmitted: (query) => search(query, setDialogState),
+                  onChanged: (query) {
+                    queryText = query;
+                    scheduleSearch(query, setDialogState);
+                  },
+                  onSubmitted: (query) {
+                    queryText = query;
+                    search(query, setDialogState);
+                  },
                   decoration: InputDecoration(
                     labelText: 'Nome, telefone ou e-mail',
                     suffixIcon: IconButton(
                       onPressed: searching
                           ? null
-                          : () => search(controller.text, setDialogState),
+                          : () => search(queryText, setDialogState),
                       icon: const Icon(Icons.search),
                     ),
                   ),
@@ -114,6 +171,9 @@ class GroupManagementScreen extends ConsumerWidget {
                   const LinearProgressIndicator()
                 else if (searchError != null)
                   Text(translateSupabaseError(searchError!))
+                else if (queryText.trim().isNotEmpty &&
+                    queryText.trim().length < 2)
+                  const Text('Digite ao menos dois caracteres para buscar.')
                 else if (results.isEmpty)
                   const Text('Busque mensalistas ainda não adicionados.')
                 else
@@ -128,7 +188,11 @@ class GroupManagementScreen extends ConsumerWidget {
                           title: Text(result.name),
                           subtitle:
                               result.phone == null ? null : Text(result.phone!),
-                          onTap: () => Navigator.pop(dialogContext, result),
+                          onTap: () {
+                            dialogIsOpen = false;
+                            searchDebounce?.cancel();
+                            Navigator.pop(dialogContext, result);
+                          },
                         );
                       },
                     ),
@@ -138,14 +202,20 @@ class GroupManagementScreen extends ConsumerWidget {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () {
+                dialogIsOpen = false;
+                searchDebounce?.cancel();
+                Navigator.pop(dialogContext);
+              },
               child: const Text('Fechar'),
             ),
           ],
         ),
       ),
     );
-    controller.dispose();
+    dialogIsOpen = false;
+    searchDebounce?.cancel();
+    searchGeneration++;
     if (selected == null) return;
 
     try {
