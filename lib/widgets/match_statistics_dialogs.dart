@@ -332,17 +332,33 @@ class _MatchStatisticsDialogState extends State<_MatchStatisticsDialog> {
 Future<List<Map<String, dynamic>>?> showPlayerRatingsDialog(
   BuildContext context, {
   required List<MatchPlayerStatistics> players,
+  required List<String> defenderInscriptionIds,
+  String? initialBolaMurchaInscriptionId,
+  String? initialXerifaoInscriptionId,
 }) {
   return showDialog<List<Map<String, dynamic>>>(
     context: context,
-    builder: (_) => _PlayerRatingsDialog(players: players),
+    builder: (_) => _PlayerRatingsDialog(
+      players: players,
+      defenderInscriptionIds: defenderInscriptionIds,
+      initialBolaMurchaInscriptionId: initialBolaMurchaInscriptionId,
+      initialXerifaoInscriptionId: initialXerifaoInscriptionId,
+    ),
   );
 }
 
 class _PlayerRatingsDialog extends StatefulWidget {
-  const _PlayerRatingsDialog({required this.players});
+  const _PlayerRatingsDialog({
+    required this.players,
+    required this.defenderInscriptionIds,
+    this.initialBolaMurchaInscriptionId,
+    this.initialXerifaoInscriptionId,
+  });
 
   final List<MatchPlayerStatistics> players;
+  final List<String> defenderInscriptionIds;
+  final String? initialBolaMurchaInscriptionId;
+  final String? initialXerifaoInscriptionId;
 
   @override
   State<_PlayerRatingsDialog> createState() => _PlayerRatingsDialogState();
@@ -350,12 +366,24 @@ class _PlayerRatingsDialog extends StatefulWidget {
 
 class _PlayerRatingsDialogState extends State<_PlayerRatingsDialog> {
   final Map<String, int?> _ratings = {};
+  String? _bolaMurchaInscriptionId;
+  String? _xerifaoInscriptionId;
 
   @override
   void initState() {
     super.initState();
     for (final player in widget.players) {
       _ratings[player.inscricaoId] = player.minhaNota;
+    }
+    final playerIds =
+        widget.players.map((player) => player.inscricaoId).toSet();
+    if (playerIds.contains(widget.initialBolaMurchaInscriptionId)) {
+      _bolaMurchaInscriptionId = widget.initialBolaMurchaInscriptionId;
+    }
+    if (playerIds.contains(widget.initialXerifaoInscriptionId) &&
+        widget.defenderInscriptionIds
+            .contains(widget.initialXerifaoInscriptionId)) {
+      _xerifaoInscriptionId = widget.initialXerifaoInscriptionId;
     }
   }
 
@@ -371,12 +399,21 @@ class _PlayerRatingsDialogState extends State<_PlayerRatingsDialog> {
         {
           'inscricao_id': player.inscricaoId,
           'nota': _ratings[player.inscricaoId],
+          'bola_murcha': player.inscricaoId == _bolaMurchaInscriptionId,
+          'xerifao': player.inscricaoId == _xerifaoInscriptionId,
         },
     ]);
   }
 
   @override
   Widget build(BuildContext context) {
+    final defenders = widget.players
+        .where(
+          (player) =>
+              widget.defenderInscriptionIds.contains(player.inscricaoId),
+        )
+        .toList();
+
     return AlertDialog(
       title: const Text('Avaliar jogadores'),
       content: SizedBox(
@@ -385,6 +422,55 @@ class _PlayerRatingsDialogState extends State<_PlayerRatingsDialog> {
           shrinkWrap: true,
           children: [
             const Text('Dê uma nota de 1 a 10 para cada colega presente.'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _bolaMurchaInscriptionId ?? '',
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Bola Murcha (opcional)',
+              ),
+              items: [
+                const DropdownMenuItem(
+                  value: '',
+                  child: Text('Sem voto'),
+                ),
+                for (final player in widget.players)
+                  DropdownMenuItem(
+                    value: player.inscricaoId,
+                    child: Text(player.nome),
+                  ),
+              ],
+              onChanged: (value) => setState(
+                () => _bolaMurchaInscriptionId =
+                    value == null || value.isEmpty ? null : value,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (defenders.isEmpty)
+              const Text('Não há zagueiros elegíveis para Xerifão.')
+            else
+              DropdownButtonFormField<String>(
+                initialValue: _xerifaoInscriptionId ?? '',
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Xerifão (zagueiros, opcional)',
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Sem voto'),
+                  ),
+                  for (final player in defenders)
+                    DropdownMenuItem(
+                      value: player.inscricaoId,
+                      child: Text(player.nome),
+                    ),
+                ],
+                onChanged: (value) => setState(
+                  () => _xerifaoInscriptionId =
+                      value == null || value.isEmpty ? null : value,
+                ),
+              ),
             const SizedBox(height: 8),
             for (final player in widget.players)
               ListTile(

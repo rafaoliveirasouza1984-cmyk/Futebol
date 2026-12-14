@@ -6,6 +6,7 @@ import '../core/utils/formatters.dart';
 import '../models/app_user.dart';
 import '../models/inscricao.dart';
 import '../models/live_goal_event.dart';
+import '../models/match_award.dart';
 import '../models/partida.dart';
 import '../models/player_statistics.dart';
 import '../providers/auth_provider.dart';
@@ -151,6 +152,12 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
         statistics: statistics,
       );
       if (mounted) {
+        ref.invalidate(
+          matchAwardsProvider((
+            groupId: partida.grupoId,
+            partidaId: partida.id,
+          )),
+        );
         showSuccessSnackBar(context, 'Estatísticas da partida salvas.');
       }
     } catch (error) {
@@ -200,7 +207,18 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
         return;
       }
 
-      final ratings = await showPlayerRatingsDialog(context, players: players);
+      final votingOptions = await repository.fetchMatchVotingOptions(
+        partida.grupoId,
+        partida.id,
+      );
+      if (!mounted) return;
+      final ratings = await showPlayerRatingsDialog(
+        context,
+        players: players,
+        defenderInscriptionIds: votingOptions.defenderInscriptionIds,
+        initialBolaMurchaInscriptionId: votingOptions.bolaMurchaInscriptionId,
+        initialXerifaoInscriptionId: votingOptions.xerifaoInscriptionId,
+      );
       if (ratings == null || !mounted) return;
       await repository.submitPlayerRatings(
         groupId: partida.grupoId,
@@ -208,6 +226,12 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
         ratings: ratings,
       );
       if (mounted) {
+        ref.invalidate(
+          matchAwardsProvider((
+            groupId: partida.grupoId,
+            partidaId: partida.id,
+          )),
+        );
         showSuccessSnackBar(context, 'Avaliações pós-jogo enviadas.');
       }
     } catch (error) {
@@ -778,6 +802,13 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
                             ),
                           ),
                         ],
+                        if (partida.isFinalizada) ...[
+                          const SizedBox(height: 12),
+                          _MatchAwardsCard(
+                            groupId: partida.grupoId,
+                            partidaId: partida.id,
+                          ),
+                        ],
                         const SizedBox(height: 20),
                         _SectionHeader(
                           title: 'Fila de Espera',
@@ -851,6 +882,121 @@ class _PartidaDetailScreenState extends ConsumerState<PartidaDetailScreen> {
         },
       ),
     );
+  }
+}
+
+class _MatchAwardsCard extends ConsumerWidget {
+  const _MatchAwardsCard({
+    required this.groupId,
+    required this.partidaId,
+  });
+
+  final String groupId;
+  final String partidaId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final awards = ref.watch(
+      matchAwardsProvider((groupId: groupId, partidaId: partidaId)),
+    );
+    return awards.when(
+      loading: () => const SizedBox.shrink(),
+      error: (error, _) => Card(
+        child: ListTile(
+          leading: const Icon(Icons.error_outline),
+          title: Text(translateSupabaseError(error)),
+          trailing: IconButton(
+            tooltip: 'Tentar novamente',
+            onPressed: () => ref.invalidate(
+              matchAwardsProvider((groupId: groupId, partidaId: partidaId)),
+            ),
+            icon: const Icon(Icons.refresh),
+          ),
+        ),
+      ),
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Card(
+          child: Column(
+            children: [
+              const ListTile(
+                leading: Icon(Icons.emoji_events_outlined),
+                title: Text(
+                  'Destaques da partida',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              for (final award in items)
+                ListTile(
+                  dense: true,
+                  leading: Icon(_awardIcon(award.category)),
+                  title: Text('${_awardName(award.category)}: '
+                      '${award.playerName}'),
+                  trailing: Text(
+                    _awardValue(award),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  static String _awardName(String category) {
+    switch (category) {
+      case 'craque':
+        return 'Craque';
+      case 'pereba':
+        return 'Pereba';
+      case 'artilheiro':
+        return 'Artilheiro';
+      case 'garcom':
+        return 'Garçom';
+      case 'bola_murcha':
+        return 'Bola Murcha';
+      case 'xerifao':
+        return 'Xerifão';
+      default:
+        return 'Destaque';
+    }
+  }
+
+  static IconData _awardIcon(String category) {
+    switch (category) {
+      case 'craque':
+        return Icons.emoji_events_outlined;
+      case 'pereba':
+        return Icons.sentiment_dissatisfied_outlined;
+      case 'artilheiro':
+        return Icons.sports_soccer;
+      case 'garcom':
+        return Icons.assistant_outlined;
+      case 'bola_murcha':
+        return Icons.thumb_down_alt_outlined;
+      case 'xerifao':
+        return Icons.shield_outlined;
+      default:
+        return Icons.star_outline;
+    }
+  }
+
+  static String _awardValue(MatchAward award) {
+    switch (award.category) {
+      case 'craque':
+      case 'pereba':
+        return 'Média ${award.value.toStringAsFixed(1)}';
+      case 'artilheiro':
+        return '${award.value.toInt()} gols';
+      case 'garcom':
+        return '${award.value.toInt()} assistências';
+      case 'bola_murcha':
+      case 'xerifao':
+        return '${award.value.toInt()} votos';
+      default:
+        return award.value.toString();
+    }
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/inscricao.dart';
 import '../models/live_goal_event.dart';
+import '../models/match_award.dart';
 import '../models/partida.dart';
 import '../repositories/partidas_repository.dart';
 import 'groups_provider.dart';
@@ -46,3 +47,12 @@ final liveGoalEventsStreamProvider =
     return ref.watch(partidasRepositoryProvider).watchGoals(partidaId);
   },
 );
+
+final matchAwardsProvider = FutureProvider.autoDispose.family<
+    List<MatchAward>,
+    ({String groupId, String partidaId})>((ref, query) {
+  return ref.watch(partidasRepositoryProvider).fetchMatchAwards(
+        query.groupId,
+        query.partidaId,
+      );
+});

@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/supabase_constants.dart';
 import '../models/football_group.dart';
+import '../models/group_payment.dart';
 
 class GroupsRepository {
   GroupsRepository(this._client);
@@ -19,6 +20,27 @@ class GroupsRepository {
       params: {SupabaseRpcParams.grupoId: groupId},
     );
     return _rows(rows).map(GroupMember.fromMap).toList();
+  }
+
+  Future<List<GroupPaymentMember>> fetchPaymentMembers({
+    required String groupId,
+    required DateTime competence,
+  }) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.gruposFinanceiroListarMembros,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.competencia: _monthDate(competence),
+      },
+    );
+    return _rows(rows).map(GroupPaymentMember.fromMap).toList();
+  }
+
+  Future<List<OverdueGroupPayment>> fetchOverduePayments() async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.gruposFinanceiroMensalidadesPendentes,
+    );
+    return _rows(rows).map(OverdueGroupPayment.fromMap).toList();
   }
 
   Future<List<MonthlyMemberSearchResult>> searchMonthlyMembers({
@@ -57,6 +79,36 @@ class GroupsRepository {
         SupabaseRpcParams.grupoId: groupId,
         SupabaseRpcParams.usuarioId: userId,
         SupabaseRpcParams.administrador: isAdmin,
+      },
+    );
+  }
+
+  Future<void> setMonthlyFee({
+    required String groupId,
+    required String userId,
+    required double amount,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.gruposFinanceiroDefinirMensalidade,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.usuarioId: userId,
+        SupabaseRpcParams.valorMensal: amount,
+      },
+    );
+  }
+
+  Future<void> registerMonthlyPayment({
+    required String groupId,
+    required String userId,
+    required DateTime competence,
+  }) async {
+    await _client.rpc(
+      SupabaseRpcs.gruposFinanceiroRegistrarPagamento,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.usuarioId: userId,
+        SupabaseRpcParams.competencia: _monthDate(competence),
       },
     );
   }
@@ -118,4 +170,7 @@ class GroupsRepository {
     }
     return result.cast<Map<String, dynamic>>();
   }
+
+  String _monthDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-01';
 }

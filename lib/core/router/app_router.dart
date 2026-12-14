@@ -8,6 +8,7 @@ import '../../screens/home_screen.dart';
 import '../../screens/group_management_screen.dart';
 import '../../screens/join_group_screen.dart';
 import '../../screens/partida_detail_screen.dart';
+import '../../screens/payments_screen.dart';
 import '../../screens/profile_screen.dart';
 import '../../screens/splash_screen.dart';
 import '../../screens/statistics_screen.dart';
@@ -20,6 +21,7 @@ abstract final class AppRoutes {
   static const String profile = '/profile';
   static const String statistics = '/statistics';
   static const String groups = '/groups';
+  static const String payments = '/payments';
   static const String joinGroup = '/join-group';
   static const String joinGroupWithToken = '/join-group/:token';
   static const String partida = '/partida/:id';
@@ -97,6 +99,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.groups,
         builder: (context, state) => const GroupManagementScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.payments,
+        builder: (context, state) => const PaymentsScreen(),
       ),
       GoRoute(
         path: AppRoutes.joinGroup,

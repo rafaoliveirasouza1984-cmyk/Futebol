@@ -20,6 +20,14 @@ abstract final class SupabaseRpcs {
   static const String gruposAdicionarMensalista = 'grupos_adicionar_mensalista';
   static const String gruposCriarConvite = 'grupos_criar_convite';
   static const String gruposEntrarPorConvite = 'grupos_entrar_por_convite';
+  static const String gruposFinanceiroDefinirMensalidade =
+      'grupos_financeiro_definir_mensalidade';
+  static const String gruposFinanceiroRegistrarPagamento =
+      'grupos_financeiro_registrar_pagamento';
+  static const String gruposFinanceiroListarMembros =
+      'grupos_financeiro_listar_membros';
+  static const String gruposFinanceiroMensalidadesPendentes =
+      'grupos_financeiro_mensalidades_pendentes';
   static const String gruposDefinirAdministrador =
       'grupos_definir_administrador';
   static const String gruposRemoverMembro = 'grupos_remover_membro';
@@ -42,6 +50,10 @@ abstract final class SupabaseRpcs {
       'grupos_buscar_estatisticas_partida';
   static const String gruposRegistrarAvaliacoesJogadores =
       'grupos_registrar_avaliacoes_jogadores';
+  static const String gruposBuscarOpcoesVotacaoPartida =
+      'grupos_buscar_opcoes_votacao_partida';
+  static const String gruposBuscarDestaquesPartida =
+      'grupos_buscar_destaques_partida';
   static const String gruposBuscarRankingTemporada =
       'grupos_buscar_ranking_temporada';
   static const String gruposBuscarHistoricoTemporada =
@@ -70,6 +82,8 @@ abstract final class SupabaseRpcParams {
   static const String usuarioId = 'p_usuario_id';
   static const String administrador = 'p_administrador';
   static const String codigo = 'p_codigo';
+  static const String valorMensal = 'p_valor_mensal';
+  static const String competencia = 'p_competencia';
   static const String nome = 'p_nome';
   static const String busca = 'p_busca';
   static const String dataHora = 'p_data_hora';

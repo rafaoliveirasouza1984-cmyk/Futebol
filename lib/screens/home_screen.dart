@@ -52,6 +52,8 @@ class HomeScreen extends ConsumerWidget {
                 context.push(AppRoutes.groups);
               } else if (value == '__join__') {
                 context.push(AppRoutes.joinGroup);
+              } else if (value == '__payments__') {
+                context.push(AppRoutes.payments);
               } else if (value == '__refresh__') {
                 ref.invalidate(userGroupsProvider);
               } else {
@@ -79,6 +81,11 @@ class HomeScreen extends ConsumerWidget {
                 const PopupMenuItem(
                   value: '__manage__',
                   child: Text('Gerenciar grupos'),
+                ),
+              if (isAdmin)
+                const PopupMenuItem(
+                  value: '__payments__',
+                  child: Text('Financeiro'),
                 ),
               const PopupMenuItem(
                 value: '__join__',
@@ -142,82 +149,91 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
               )
-          : partidasAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.error_outline,
-                          size: 48, color: Colors.red),
-                      const SizedBox(height: 12),
-                      Text(
-                        translateSupabaseError(error),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: () => ref.invalidate(partidasStreamProvider),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Tentar novamente'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              data: (partidas) {
-                if (partidas.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.sports_soccer_outlined,
-                            size: 64,
-                            color: Colors.grey.shade400,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Nenhuma partida agendada',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            isAdmin
-                                ? 'Toque no botão + abaixo para criar uma nova partida.'
-                                : 'Aguarde o administrador publicar a próxima partida.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey.shade600),
-                          ),
-                        ],
+          : Column(
+              children: [
+                const _OverduePaymentsBanner(),
+                Expanded(
+                  child: partidasAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.error_outline,
+                                size: 48, color: Colors.red),
+                            const SizedBox(height: 12),
+                            Text(
+                              translateSupabaseError(error),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () =>
+                                  ref.invalidate(partidasStreamProvider),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Tentar novamente'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  );
-                }
+                    data: (partidas) {
+                      if (partidas.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.sports_soccer_outlined,
+                                  size: 64,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Nenhuma partida agendada',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  isAdmin
+                                      ? 'Toque no botão + abaixo para criar uma nova partida.'
+                                      : 'Aguarde o administrador publicar a próxima partida.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.grey.shade600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                  itemCount: partidas.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final partida = partidas[index];
-                    return _PartidaCard(
-                      partida: partida,
-                      onTap: () =>
-                          context.push(AppRoutes.partidaPath(partida.id)),
-                    );
-                  },
-                );
-              },
+                      return ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                        itemCount: partidas.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final partida = partidas[index];
+                          return _PartidaCard(
+                            partida: partida,
+                            onTap: () =>
+                                context.push(AppRoutes.partidaPath(partida.id)),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
@@ -226,6 +242,73 @@ class HomeScreen extends ConsumerWidget {
               label: const Text('Nova Partida'),
             )
           : null,
+    );
+  }
+}
+
+class _OverduePaymentsBanner extends ConsumerWidget {
+  const _OverduePaymentsBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final payments = ref.watch(overdueGroupPaymentsProvider);
+    return payments.when(
+      loading: () => const SizedBox.shrink(),
+      error: (error, _) => MaterialBanner(
+        content: Text(
+          'Não foi possível verificar mensalidades pendentes: '
+          '${translateSupabaseError(error)}',
+        ),
+        leading: const Icon(Icons.error_outline),
+        actions: [
+          TextButton(
+            onPressed: () => ref.invalidate(overdueGroupPaymentsProvider),
+            child: const Text('Tentar novamente'),
+          ),
+        ],
+      ),
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+        final colors = Theme.of(context).colorScheme;
+        return Card(
+          color: colors.errorContainer,
+          margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.notifications_active_outlined,
+                        color: colors.onErrorContainer),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Mensalidade pendente',
+                        style: TextStyle(
+                          color: colors.onErrorContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${item.groupName}: ${AppFormatters.formatValor(item.amount)}'
+                      ' — vencimento ${AppFormatters.formatData(item.dueDate)}',
+                      style: TextStyle(color: colors.onErrorContainer),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

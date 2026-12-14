@@ -4,6 +4,7 @@ import '../core/constants/supabase_constants.dart';
 import '../models/app_user.dart';
 import '../models/inscricao.dart';
 import '../models/live_goal_event.dart';
+import '../models/match_award.dart';
 import '../models/partida.dart';
 import '../models/player_statistics.dart';
 
@@ -198,6 +199,34 @@ class PartidasRepository {
       },
     );
     return _rpcRows(rows).map(MatchPlayerStatistics.fromMap).toList();
+  }
+
+  Future<MatchVotingOptions> fetchMatchVotingOptions(
+    String groupId,
+    String partidaId,
+  ) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.gruposBuscarOpcoesVotacaoPartida,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+      },
+    );
+    return MatchVotingOptions.fromRows(_rpcRows(rows));
+  }
+
+  Future<List<MatchAward>> fetchMatchAwards(
+    String groupId,
+    String partidaId,
+  ) async {
+    final rows = await _client.rpc(
+      SupabaseRpcs.gruposBuscarDestaquesPartida,
+      params: {
+        SupabaseRpcParams.grupoId: groupId,
+        SupabaseRpcParams.partidaId: partidaId,
+      },
+    );
+    return _rpcRows(rows).map(MatchAward.fromMap).toList();
   }
 
   Future<void> saveMatchStatistics({

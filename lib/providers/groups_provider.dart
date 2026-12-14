@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/football_group.dart';
+import '../models/group_payment.dart';
 import '../repositories/groups_repository.dart';
 import 'supabase_provider.dart';
 
@@ -32,3 +35,35 @@ final groupMembersProvider =
     return ref.watch(groupsRepositoryProvider).fetchMembers(groupId);
   },
 );
+
+final groupPaymentsMembersProvider = FutureProvider.autoDispose
+    .family<List<GroupPaymentMember>, ({String groupId, DateTime competence})>(
+        (ref, query) {
+  return ref.watch(groupsRepositoryProvider).fetchPaymentMembers(
+        groupId: query.groupId,
+        competence: query.competence,
+      );
+});
+
+final overdueGroupPaymentsProvider =
+    StreamProvider.autoDispose<List<OverdueGroupPayment>>((ref) {
+  final repository = ref.watch(groupsRepositoryProvider);
+  final controller = StreamController<List<OverdueGroupPayment>>();
+
+  Future<void> refresh() async {
+    try {
+      final payments = await repository.fetchOverduePayments();
+      if (!controller.isClosed) controller.add(payments);
+    } catch (error, stackTrace) {
+      if (!controller.isClosed) controller.addError(error, stackTrace);
+    }
+  }
+
+  refresh();
+  final timer = Timer.periodic(const Duration(hours: 1), (_) => refresh());
+  ref.onDispose(() {
+    timer.cancel();
+    controller.close();
+  });
+  return controller.stream;
+});
