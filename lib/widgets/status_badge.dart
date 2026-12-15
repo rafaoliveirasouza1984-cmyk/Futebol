@@ -14,8 +14,8 @@ class PartidaStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bgColor, textColor, icon) = switch (status) {
       PartidaStatus.aberta => (
-          const Color(0xFFE6F6EC),
-          const Color(0xFF136F3A),
+          const Color(0xFFE8F0FB),
+          const Color(0xFF145DA0),
           Icons.lock_open_rounded,
         ),
       PartidaStatus.fechada => (

@@ -45,7 +45,35 @@ class PartidasRepository {
         .stream(primaryKey: ['id'])
         .eq('partida_id', partidaId)
         .order('created_at', ascending: true)
-        .map((rows) => rows.map(Inscricao.fromMap).toList());
+        .asyncMap((rows) async {
+          final inscriptions = rows.map(Inscricao.fromMap).toList();
+          final userIds = inscriptions
+              .map((inscription) => inscription.usuarioId)
+              .whereType<String>()
+              .toSet()
+              .toList();
+          if (userIds.isEmpty) return inscriptions;
+
+          final photoRows = await _client.rpc(
+            SupabaseRpcs.gruposBuscarFotosPartida,
+            params: {
+              SupabaseRpcParams.partidaId: partidaId,
+              SupabaseRpcParams.usuarioIds: userIds,
+            },
+          ) as List<dynamic>;
+          final photoUrls = {
+            for (final row in photoRows.cast<Map<String, dynamic>>())
+              row['usuario_id'].toString(): row['foto_url'] as String?,
+          };
+
+          return inscriptions
+              .map(
+                (inscription) => inscription.copyWith(
+                  fotoUrl: photoUrls[inscription.usuarioId],
+                ),
+              )
+              .toList();
+        });
   }
 
   Future<Map<String, FootballPosition?>> fetchPlayerPositions(

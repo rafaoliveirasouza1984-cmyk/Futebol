@@ -1,6 +1,6 @@
-# Racha Manager (Flutter + Supabase)
+# VamoFut (Flutter + Supabase)
 
-Aplicativo mobile em Flutter (Android e iOS), responsivo em celulares e tablets, para gestão de partidas de futebol/racha integrado ao Supabase (`supabase_flutter`), utilizando **Riverpod** para estado e **GoRouter** para navegação.
+Aplicativo mobile em Flutter (Android e iOS), responsivo em celulares e tablets, para gestão de partidas de futebol/racha, com identidade visual azul e amarela, integrado ao Supabase (`supabase_flutter`), utilizando **Riverpod** para estado e **GoRouter** para navegação.
 
 ## Funcionalidades Implementadas
 
@@ -22,6 +22,7 @@ Aplicativo mobile em Flutter (Android e iOS), responsivo em celulares e tablets,
   - Cabeçalho dinâmico (`X / Y Confirmados`), local, horário, valor e status.
   - Switch exclusivo para `admin` alternar o status entre `aberta` e `fechada`.
   - Listas separadas e numeradas de **Confirmados** e **Fila de Espera**.
+  - Fotos de perfil dos mensalistas exibidas junto aos nomes na lista.
   - Ações quando `status == 'aberta'`: **Eu Vou** (`inscrever_participante`) e **Adicionar Convidado** via Bottom Sheet.
   - Ícone de lixeira visível exclusivamente para `admin`, com `AlertDialog` perguntando entre **Remover e Promover**, **Apenas Remover** e **Cancelar** (`admin_remover_participante`).
   - Mensagens amigáveis em português (`SnackBar`) para exceções das RPCs.
@@ -37,6 +38,9 @@ Aplicativo mobile em Flutter (Android e iOS), responsivo em celulares e tablets,
   - Mensalistas inscritos podem informar que não irão, selecionando Trabalho, Pessoal/Família, Outro motivo ou Sem motivo.
   - A vaga é liberada e o próximo da fila é promovido quando houver uma vaga confirmada.
   - O motivo fica visível somente ao próprio mensalista e aos administradores; o mensalista pode atualizar o motivo ou retomar a inscrição.
+- **Notificações push**:
+  - Membros ativos do grupo recebem uma notificação quando uma nova partida é criada, inclusive com o app em segundo plano ou fechado.
+  - Ao abrir o aviso, o app navega diretamente para os detalhes da partida.
 
 ## Configuração
 
@@ -78,6 +82,31 @@ Aplicativo mobile em Flutter (Android e iOS), responsivo em celulares e tablets,
 6. **Estatísticas, avaliações e ausências**:
    Execute `supabase/migrations/20261211120000_add_match_statistics_attendance.sql` depois das migrations anteriores. Ela cria as tabelas e RPCs para presença, lançamento de estatísticas, avaliações pós-jogo e consulta dos rankings/histórico.
 
+7. **Fotos na lista e cadastro de dispositivos para notificações**:
+   Execute `supabase/migrations/20261215090000_add_push_notifications_and_member_photos.sql`. Ela adiciona a tabela de tokens FCM com políticas por usuário e a RPC protegida que disponibiliza as fotos dos integrantes da partida.
+
+8. **Firebase Cloud Messaging (Android/iOS)**:
+   Crie um projeto no Firebase, cadastre os aplicativos Android e iOS com os identificadores usados no build e habilite o Firebase Cloud Messaging. Adicione ao `.env` local os valores de **Project settings > General**:
+   ```env
+   FIREBASE_API_KEY=...
+   FIREBASE_PROJECT_ID=...
+   FIREBASE_MESSAGING_SENDER_ID=...
+   FIREBASE_APP_ID_ANDROID=...
+   FIREBASE_APP_ID_IOS=...
+   FIREBASE_IOS_BUNDLE_ID=...
+   ```
+   Esses dados identificam os aplicativos Firebase e não substituem a chave privada da conta de serviço. No iOS, configure também uma chave APNs no Firebase Console e habilite a capacidade **Push Notifications** no projeto Runner do Xcode.
+
+9. **Entrega automática pelo Supabase**:
+   Gere uma chave secreta aleatória para o webhook e configure os segredos da Edge Function (nunca coloque a chave privada Firebase ou o segredo do webhook no app):
+   ```bash
+   supabase secrets set FIREBASE_PROJECT_ID=... FIREBASE_CLIENT_EMAIL=... FIREBASE_PRIVATE_KEY="..." NOTIFICATION_WEBHOOK_SECRET="..."
+   supabase functions deploy notify-new-match
+   ```
+   No Dashboard do Supabase, crie um **Database Webhook** para `public.partidas`, evento `INSERT`, método `POST`, apontando para `https://<projeto>.supabase.co/functions/v1/notify-new-match`. Adicione o cabeçalho `x-webhook-secret` com o mesmo segredo `NOTIFICATION_WEBHOOK_SECRET`. A função consulta os membros ativos do grupo e envia o push a todos os dispositivos registrados.
+
+   As notificações push só serão ativadas depois de configurar Firebase, aplicar a migration, publicar a Edge Function e criar o Database Webhook. Sem essas configurações, o restante do app continua funcionando normalmente.
+
 ## Testes
 
 ```bash
@@ -88,10 +117,10 @@ flutter test
 
 O workflow [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml) executa automaticamente `flutter analyze`, `flutter test` e gera o arquivo `app-release.apk`.
 
-1. Crie um repositório no GitHub e envie o projeto (`git init`, `git add .`, `git commit`, `git push`).
-2. No repositório do GitHub, acesse **Settings > Secrets and variables > Actions** e adicione dois **Repository secrets**:
+1. No repositório do GitHub, acesse **Settings > Secrets and variables > Actions** e configure estes **Repository secrets**:
    - `SUPABASE_URL`: `https://vfkmfdlqywnkcvkgswvk.supabase.co`
    - `SUPABASE_ANON_KEY`: sua chave publishable/anon do Supabase (`sb_publishable_...`)
-3. Rode o workflow em **Actions > Flutter CI & Android APK > Run workflow** (ou faça um `push` na branch `main`).
-4. Ao finalizar, baixe o artefato **`racha-manager-android-apk`** na página da execução e instale o `app-release.apk` no Android.
+   - `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_ANDROID`: dados do app Android no Firebase.
+2. Rode o workflow em **Actions > VamoFut CI & Android APK > Run workflow** (ou faça um `push` na branch `main`).
+3. Ao finalizar, baixe o artefato **`vamofut-android-apk`** na página da execução e instale o `app-release.apk` no Android.
 

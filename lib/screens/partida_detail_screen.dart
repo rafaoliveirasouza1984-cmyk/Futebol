@@ -1331,20 +1331,41 @@ class _ParticipanteTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final badgeColor =
-        isEspera ? const Color(0xFFB25E09) : theme.colorScheme.primary;
 
     return ListTile(
-      leading: CircleAvatar(
-        radius: 16,
-        backgroundColor: badgeColor.withValues(alpha: 0.14),
-        child: Text(
-          '$numero',
-          style: TextStyle(
-            color: badgeColor,
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
-          ),
+      leading: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(child: _buildAvatar(context)),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondary,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.surface,
+                    width: 1.5,
+                  ),
+                ),
+                child: Text(
+                  '$numero',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSecondary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
       title: Row(
@@ -1397,6 +1418,42 @@ class _ParticipanteTile extends StatelessWidget {
               ),
             )
           : null,
+    );
+  }
+
+  Widget _buildAvatar(BuildContext context) {
+    final theme = Theme.of(context);
+    final photoUrl = inscricao.fotoUrl;
+    final fallback = CircleAvatar(
+      backgroundColor: isEspera
+          ? const Color(0xFFB25E09).withValues(alpha: 0.12)
+          : theme.colorScheme.primary.withValues(alpha: 0.12),
+      child: Icon(
+        inscricao.isConvidado ? Icons.person_add_alt_1 : Icons.person_outline,
+        color: isEspera ? const Color(0xFFB25E09) : theme.colorScheme.primary,
+      ),
+    );
+
+    if (photoUrl == null || photoUrl.isEmpty) return fallback;
+
+    return ClipOval(
+      child: Image.network(
+        photoUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stackTrace,
+              library: 'participant avatar',
+              context: ErrorDescription(
+                'while loading the profile photo for ${inscricao.nomeParticipante}',
+              ),
+            ),
+          );
+          return fallback;
+        },
+      ),
     );
   }
 }

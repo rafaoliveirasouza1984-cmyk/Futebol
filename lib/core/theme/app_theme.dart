@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
-  static const Color primaryGreen = Color(0xFF1B8A4B);
-  static const Color darkSlate = Color(0xFF102018);
-  static const Color surfaceTint = Color(0xFFF4F7F5);
+  static const Color primaryBlue = Color(0xFF145DA0);
+  static const Color deepBlue = Color(0xFF082B52);
+  static const Color accentYellow = Color(0xFFFFC928);
+  static const Color surfaceTint = Color(0xFFF2F6FB);
 
   static ThemeData get light {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryGreen,
-      primary: primaryGreen,
+      seedColor: primaryBlue,
+      primary: primaryBlue,
+      secondary: accentYellow,
       surface: Colors.white,
       brightness: Brightness.light,
     );
@@ -20,7 +22,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: surfaceTint,
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkSlate,
+        backgroundColor: deepBlue,
         foregroundColor: Colors.white,
         centerTitle: false,
         elevation: 0,
@@ -31,7 +33,7 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.grey.shade200),
+          side: BorderSide(color: primaryBlue.withValues(alpha: 0.08)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -47,7 +49,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryGreen, width: 1.8),
+          borderSide: const BorderSide(color: primaryBlue, width: 1.8),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -56,7 +58,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryGreen,
+          backgroundColor: primaryBlue,
           foregroundColor: Colors.white,
           minimumSize: const Size(0, 48),
           shape: RoundedRectangleBorder(
@@ -79,6 +81,13 @@ class AppTheme {
             fontSize: 15,
           ),
         ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: accentYellow,
+        foregroundColor: deepBlue,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: primaryBlue,
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(

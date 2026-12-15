@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/app_user.dart';
 import '../repositories/auth_repository.dart';
+import '../services/push_notifications_service.dart';
 import 'supabase_provider.dart';
 
 enum AuthStatus {
@@ -198,6 +199,10 @@ class AuthController extends Notifier<AppAuthState> {
 
   Future<void> signOut() async {
     final repo = ref.read(authRepositoryProvider);
+    final userId = state.user?.id;
+    if (userId != null) {
+      await PushNotificationsService.unregisterDevice(userId);
+    }
     await repo.signOut();
     state = const AppAuthState.unauthenticated();
   }

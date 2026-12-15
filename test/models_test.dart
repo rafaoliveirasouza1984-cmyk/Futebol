@@ -105,6 +105,22 @@ void main() {
       expect(inscricao.isConfirmado, isFalse);
       expect(inscricao.adicionadoPor, 'user-2');
     });
+
+    test('parses a mensalista profile photo', () {
+      final inscricao = Inscricao.fromMap({
+        'id': 'ins-2',
+        'partida_id': 'p-1',
+        'usuario_id': 'user-3',
+        'nome_participante': 'Mariana',
+        'foto_url': 'https://example.com/mariana.png',
+        'tipo': 'mensalista',
+        'status_lista': 'confirmado',
+        'created_at': '2026-12-08T18:00:00Z',
+      });
+
+      expect(inscricao.fotoUrl, 'https://example.com/mariana.png');
+      expect(inscricao.copyWith().fotoUrl, inscricao.fotoUrl);
+    });
   });
 
   group('Player statistics', () {

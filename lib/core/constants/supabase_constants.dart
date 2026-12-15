@@ -40,6 +40,7 @@ abstract final class SupabaseRpcs {
       'grupos_admin_remover_participante';
   static const String gruposBuscarPosicoesJogadores =
       'grupos_buscar_posicoes_jogadores';
+  static const String gruposBuscarFotosPartida = 'grupos_buscar_fotos_partida';
   static const String gruposMensalistaDefinirPresenca =
       'grupos_mensalista_definir_presenca';
   static const String gruposBuscarAusenciasPartida =

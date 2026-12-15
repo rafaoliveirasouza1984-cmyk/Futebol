@@ -15,8 +15,8 @@ class SplashScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context)
                     .colorScheme
-                    .primary
-                    .withValues(alpha: 0.12),
+                    .secondary
+                    .withValues(alpha: 0.22),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -27,7 +27,7 @@ class SplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Racha Manager',
+              'VamoFut',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

@@ -129,7 +129,7 @@ void showSuccessSnackBar(BuildContext context, String message) {
     ..showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: const Color(0xFF1B8A4B),
+        backgroundColor: const Color(0xFF145DA0),
         behavior: SnackBarBehavior.floating,
       ),
     );
