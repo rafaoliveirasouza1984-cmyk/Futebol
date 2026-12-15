@@ -27,7 +27,6 @@ Future<void> main() async {
     url: EnvConfig.supabaseUrl,
     publishableKey: EnvConfig.supabaseAnonKey,
   );
-  await PushNotificationsService.initialize();
 
   runApp(const ProviderScope(child: RachaApp()));
 }
@@ -52,17 +51,38 @@ class _RachaAppState extends ConsumerState<RachaApp> {
   @override
   void initState() {
     super.initState();
-    if (!PushNotificationsService.isInitialized) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initializePushNotifications());
+    });
+  }
 
-    _foregroundSubscription =
-        PushNotificationsService.foregroundMessages.listen(_showNotification);
-    _openedSubscription =
-        PushNotificationsService.openedMessages.listen(_openNotification);
-    unawaited(
-      PushNotificationsService.getInitialMessage().then((message) {
-        if (message != null) _openNotification(message);
-      }),
-    );
+  Future<void> _initializePushNotifications() async {
+    try {
+      if (!await PushNotificationsService.initialize() || !mounted) return;
+
+      _foregroundSubscription =
+          PushNotificationsService.foregroundMessages.listen(_showNotification);
+      _openedSubscription =
+          PushNotificationsService.openedMessages.listen(_openNotification);
+      final message = await PushNotificationsService.getInitialMessage();
+      if (!mounted) return;
+      if (message != null) _openNotification(message);
+
+      final authState = ref.read(authControllerProvider);
+      final user = authState.user;
+      if (authState.status == AuthStatus.authenticated && user != null) {
+        unawaited(_registerPushToken(user.id));
+      }
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'push notifications',
+          context: ErrorDescription('while initializing Firebase'),
+        ),
+      );
+    }
   }
 
   @override
